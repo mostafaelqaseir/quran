@@ -116,6 +116,17 @@ ol.steps li{margin:.35rem 0}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){.rise,.branch,.sheet,.ornament-spin,.glow-breath,.page-flip-next,.page-flip-prev,.edge-handle,.side-menu-panel.right,.side-menu-panel.left,.side-menu-backdrop{animation:none}.dock-item,.dock-item .dock-label,.deck-card,.deck-flip{transition:none}}
 
+#read-pdf{padding:0;width:min(100vw,74rem);height:97vh;height:97dvh;max-width:100%;max-height:100dvh;margin:auto;background:var(--surface-solid);color:var(--text);border:0;border-radius:1rem}
+#read-pdf[open]{display:flex;flex-direction:column}
+#read-pdf::backdrop{background:#071f1bd9}
+#read-pdf header,#read-pdf footer{display:flex;align-items:center;justify-content:space-between;gap:.4rem;flex-wrap:wrap;padding:.55rem .75rem;font-size:.86rem}
+#read-pdf iframe,#read-pdf .paper{width:100%;border:0;flex:1;min-height:0;overflow:auto;text-align:center}
+#read-pdf footer{padding-bottom:calc(.5rem + env(safe-area-inset-bottom))}
+#read-pdf button,#read-pdf label{padding:.45rem .65rem;border-radius:1rem;cursor:pointer}
+#read-pdf a{color:var(--accent)}
+#read-pdf canvas{display:block;margin:auto}
+#read-pdf .pdfnav{display:flex;gap:.45rem;align-items:center;justify-content:center;padding:.4rem;flex-wrap:wrap}
+
 .saved-btn,.study-btn{padding:.6rem .85rem;border-radius:1rem;font-weight:600}
 .grammar-tools{display:grid;gap:.65rem;margin:.85rem 0}
 .grammar-tools .input{min-width:0;max-width:100%;font-size:1rem}
@@ -2430,7 +2441,7 @@ document.addEventListener("click",function(e){
   else if(act==="show-irab")showIrab();
 });
 document.addEventListener("keydown",function(e){
-  if($("playerDialog").open)return;
+  if($("read-pdf")||$("playerDialog").open)return;
   if(e.key==="Escape"){
     if(selected)closeSheet();
     else if(menuSide){menuSide=null;renderChrome()}
@@ -2446,13 +2457,68 @@ document.addEventListener("keydown",function(e){
 });
 
 
+
+var bookPDF="https://altadabbur.com/uploads/downloads/القرآن_تدبر_وعمل_-_النسخة_العربية_-_مخفضة_الحجم.pdf";
+function readPDF(){
+ var dialog=document.createElement("dialog");
+ dialog.id="read-pdf";dialog.setAttribute("aria-label","القرآن تدبّر وعمل");
+ dialog.innerHTML=`<header><strong>القرآن تدبّر وعمل</strong><button class="btn-accent" type="button">رجوع للمصحف</button></header>
+ <div class="pdfnav" hidden><button class="btn-glass" data-dir="-1">السابق</button><input type="number" min="1" aria-label="صفحة الملف" style="width:4.5rem;text-align:center" class="input"><span></span><button class="btn-glass" data-dir="1">التالي</button><button class="btn-glass" aria-label="تكبير">＋</button><button class="btn-glass" aria-label="تصغير">−</button></div>
+ <div class="paper" role="status">جارٍ فتح الكتاب…</div>
+ <footer><a target="_blank" rel="noopener noreferrer" href="${bookPDF}">الملف الرسمي ↗</a><label class="btn-glass" tabindex="0">فتح PDF من الجهاز<input type="file" hidden accept="application/pdf,.pdf"></label><small>يُقرأ الملف المحلي على جهازك فقط.</small></footer>`;
+ document.body.appendChild(dialog);dialog.showModal();
+ var paper=dialog.querySelector(".paper"),nav=dialog.querySelector(".pdfnav"),file=dialog.querySelector("input[type=file]"),page=nav.querySelector("input"),btns=nav.querySelectorAll("button");
+ var job,doc,task,url,serial=0,zoom=1,pos=1,watcher;
+ function cleanup(){serial++;if(watcher)watcher.disconnect();if(task)task.cancel();if(job)job.destroy();if(url)URL.revokeObjectURL(url)}
+ dialog.querySelector("header button").onclick=function(){dialog.close()};
+ dialog.onclose=function(){cleanup();dialog.remove()};
+ file.parentNode.onkeydown=function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();file.click()}};
+ function native(src){
+   nav.hidden=true;paper.hidden=true;
+   var frame=document.createElement("iframe");frame.title="الكتاب العربي";frame.referrerPolicy="no-referrer";frame.src=src+"#view=Fit";paper.after(frame);
+ }
+ async function show(n){
+  if(!doc||!Number.isInteger(n))return;
+  var seq=++serial;pos=Math.min(doc.numPages,Math.max(1,n));page.value=pos;
+  btns[0].disabled=pos===1;btns[1].disabled=pos===doc.numPages;
+  if(task)task.cancel();
+  try{
+   var sheet=await doc.getPage(pos);if(seq!==serial)return;
+   var v=sheet.getViewport({scale:1}),scale=Math.min((paper.clientWidth-4)/v.width,(paper.clientHeight-4)/v.height)*zoom;
+   var ratio=Math.min(window.devicePixelRatio||1,2,3000/(scale*Math.max(v.width,v.height)));
+   var vp=sheet.getViewport({scale:scale*ratio}),canvas=document.createElement("canvas");
+   canvas.width=Math.ceil(vp.width);canvas.height=Math.ceil(vp.height);canvas.style.width=v.width*scale+"px";canvas.style.height=v.height*scale+"px";
+   task=sheet.render({canvasContext:canvas.getContext("2d"),viewport:vp});await task.promise;
+   if(seq!==serial)return;task=null;paper.replaceChildren(canvas);paper.scrollTop=0;store("readpdf-"+file.files[0].size,pos);
+  }catch(e){if(seq===serial)paper.textContent="تعذر رسم هذه الصفحة. جرّب صفحة أخرى."}
+ }
+ btns[0].onclick=function(){show(pos-1)};btns[1].onclick=function(){show(pos+1)};
+ btns[2].onclick=function(){zoom=Math.min(4,zoom+.5);show(pos)};btns[3].onclick=function(){zoom=Math.max(1,zoom-.5);show(pos)};
+ page.onchange=function(){show(Number(page.value))};
+ file.onchange=async function(){
+   var f=file.files[0];if(!f)return;
+   cleanup();var id=serial;task=null;doc=null;job=null;
+   var frame=dialog.querySelector("iframe");if(frame)frame.remove();
+   paper.hidden=false;nav.hidden=true;paper.textContent="جارٍ تجهيز صفحات الكتاب…";
+   try{
+    var cdn="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/5.4.54/";
+    var lib=await import(cdn+"pdf.min.mjs");if(id!==serial)return;
+    lib.GlobalWorkerOptions.workerSrc=cdn+"pdf.worker.min.mjs";
+    var bytes=await f.arrayBuffer();if(id!==serial)return;
+    job=lib.getDocument({data:bytes,isEvalSupported:false});var pdf=await job.promise;if(id!==serial)return;
+    doc=pdf;zoom=1;nav.hidden=false;page.max=doc.numPages;nav.querySelector("span").textContent="من "+ar(doc.numPages);
+    show(load("readpdf-"+f.size,1));watcher=new ResizeObserver(function(){show(pos)});watcher.observe(paper);
+   }catch(e){if(id===serial){url=URL.createObjectURL(f);native(url)}}
+ };
+ native(bookPDF);
+}
 function renderTad(app,verse,tab){
  app.innerHTML=(verse?"":backBar("القرآن تدبّر وعمل"))+`
  <div class="tad">
  <div id="study-tools">
- <p class="small">تفتح مواد المشروع في تبويب مستقل. اختر الوقفات أو التوجيهات أو الأعمال في المصحف الإلكتروني. ${verse?"رقم صفحة الآية "+ar(verse.page):""}</p>
- <div class="wrapflex"><a class="btn-accent study-btn" href="https://altadabbur.com/quran" target="_blank" rel="noopener noreferrer">الوقفات والتوجيهات والأعمال ↗</a>
- <a class="btn-glass study-btn" href="https://altadabbur.com/books/arabic" target="_blank" rel="noopener noreferrer">📖 الكتاب العربي ↗</a>
+ <button type="button" class="btn-accent study-btn" id="openBook">📖 قراءة الكتاب هنا</button>
+ <p class="small">قد يستغرق تحميل الكتاب بعض الوقت. ${verse?"صفحة المصحف "+ar(verse.page):""}</p>
+ <div class="wrapflex"><a class="btn-glass study-btn" href="https://altadabbur.com/quran" target="_blank" rel="noopener noreferrer">الوقفات والتوجيهات والأعمال ↗</a>
  <a class="btn-glass study-btn" href="https://altadabbur.com/quran/audio" target="_blank" rel="noopener noreferrer">🎧 تسجيل الكتاب ↗</a></div></div>
  <section class="glass card tad" style="margin-top:0">
  <h3 style="margin:0">وقفاتي الشخصية</h3>
@@ -2464,6 +2530,7 @@ function renderTad(app,verse,tab){
  <small id="tstatus" role="status">تُحفظ ملاحظاتك تلقائيًا في هذا المتصفح فقط.</small>
  <label id="savedLabel" hidden>وقفاتي المحفوظة<select class="input" id="savedT"></select></label>
  </section></div>`;
+ $("openBook").onclick=readPDF;
  var s=$("ts"),v=$("ta"),notes=$("tn"),work=$("tw"),list=$("savedT"),data={};
  var guide=$("tguide");data=readNotes();
  if(verse){
