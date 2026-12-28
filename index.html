@@ -218,13 +218,21 @@ var STYLE_LABELS={murattal:"مرتل",mujawwad:"مجوّد",muallim:"معلّم"
 var surahByNum={},ayahByKey={},ayahsByPage={},ruleByCode={},ruleCounts={},quarters=[];
 DATA.surahs.forEach(function(s){surahByNum[s[0]]={number:s[0],name:s[1],ayahCount:s[2],rev:s[3],startPage:s[4]}});
 DATA.rules.forEach(function(r){ruleByCode[r.code]=r;ruleCounts[r.code]=0});
+var verseFields={
+  get plain(){return this._plain===undefined?(this._plain=plainOf(this.markup)):this._plain},
+  get searchable(){return this._searchable===undefined?(this._searchable=normalizeSearch(this.plain)):this._searchable}
+};
+var countedRules=false;
+function countRules(){
+  if(countedRules)return;
+  AYAHS.forEach(function(a){codesOf(a.markup).forEach(function(c){ruleCounts[c]=(ruleCounts[c]||0)+1})});
+  countedRules=true;
+}
 var AYAHS=DATA.ayahs.map(function(a){
-  var o={surah:a[0],ayah:a[1],page:a[2],juz:a[3],quarter:a[4],markup:a[5]};
-  o.plain=plainOf(o.markup);
+  var o={__proto__:verseFields,surah:a[0],ayah:a[1],page:a[2],juz:a[3],quarter:a[4],markup:a[5]};
   ayahByKey[o.surah+":"+o.ayah]=o;
   if(!ayahsByPage[o.page])ayahsByPage[o.page]=[];
   ayahsByPage[o.page].push(o);
-  codesOf(o.markup).forEach(function(c){ruleCounts[c]=(ruleCounts[c]||0)+1});
   return o;
 });
 (function(){
@@ -250,10 +258,11 @@ function tokensOf(markup){
   if(last<markup.length)out.push({text:markup.slice(last),code:null});
   return out;
 }
-function plainOf(markup){return tokensOf(markup).map(function(t){return t.text}).join("")}
+function plainOf(markup){return markup.replace(/\[([a-z])(?::\d+)?\[([^\]]*)\]/g,"$2")}
 function codesOf(markup){
   var seen=[];
-  tokensOf(markup).forEach(function(t){if(t.code&&seen.indexOf(t.code)<0)seen.push(t.code)});
+  var re=/\[([a-z])(?::\d+)?\[([^\]]*)\]/g,m;
+  while((m=re.exec(markup))!==null)if(seen.indexOf(m[1])<0)seen.push(m[1]);
   return seen;
 }
 function snippetOf(markup,code){
@@ -338,6 +347,8 @@ function closeSheet(){selected=null;renderSheet()}
 var fetchCache={};
 function fetchJson(url){
   if(fetchCache[url])return fetchCache[url];
+  var keys=Object.keys(fetchCache);
+  if(keys.length>=80)delete fetchCache[keys[0]];
   var p=fetch(url).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json()});
   fetchCache[url]=p;
   p.catch(function(){delete fetchCache[url]});
@@ -376,7 +387,7 @@ function fetchQuranpediaBooks(service,surah,ayah){
   var dots=[];
   for(var i=0;i<42;i++)dots.push({x:Math.random(),y:Math.random(),r:.8+Math.random()*2.2,
     vx:(Math.random()-.5)*.00012,vy:-(.00004+Math.random()*.00012),a:.12+Math.random()*.3,gold:Math.random()<.4});
-  (function tick(){
+  function paint(){
     ctx.clearRect(0,0,w,h);
     dots.forEach(function(d){
       d.x=(d.x+d.vx+1)%1;d.y=(d.y+d.vy+1)%1;
@@ -384,8 +395,8 @@ function fetchQuranpediaBooks(service,surah,ayah){
       ctx.fillStyle=d.gold?"rgba(185,138,47,"+d.a+")":"rgba(47,158,126,"+d.a+")";
       ctx.fill();
     });
-    requestAnimationFrame(tick);
-  })();
+  }
+  paint();window.addEventListener("resize",paint);
 })();
 
 function starOrnament(){
@@ -483,7 +494,7 @@ function deckTimer(){
   if(view.kind!=="home")return;
   if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
   deckState.timer=setInterval(function(){
-    if(!deckState.paused&&!deckState.flipped&&view.kind==="home")deckStep(1);
+    if(!document.hidden&&!$("playerDialog").open&&!deckState.paused&&!deckState.flipped&&view.kind==="home")deckStep(1);
   },5000);
 }
 function bindDeck(){
@@ -733,6 +744,7 @@ function mushafTreeHtml(){
 
 /* شجرة الأحكام */
 function rulesTreeHtml(){
+  countRules();
   var html=backBar("شجرة الأحكام")
     +'<div class="glass rise card" style="text-align:center"><p style="font-size:1.5rem;font-weight:700;margin:0">أحكام التجويد</p>'
     +'<p class="dim small" style="margin-top:.25rem;line-height:1.7">اختر الحكم لتقرأ شرحه ومصدره من كتب التجويد، وتحتَه كل الآيات التي ورد فيها بكلماتها الملوّنة</p></div>'
@@ -963,7 +975,12 @@ function audioSearch(input,select,entries,label){
  input.oninput=function(){
   results.textContent="";
   var q=clean(input.value);if(!q)return;
-  var matches=entries.filter(function(x){return clean(label(x)).includes(q)});
+  var matches=[];
+  for(var i=0;i<entries.length&&matches.length<40;i++){
+    var item=entries[i];
+    if(!item.searchKey)item.searchKey=clean(label(item));
+    if(item.searchKey.includes(q))matches.push(item);
+  }
   if(!matches.length)results.textContent="لا توجد نتائج مطابقة";
   matches.slice(0,40).forEach(function(x){
    var btn=document.createElement("button");btn.type="button";btn.textContent=label(x);
@@ -989,6 +1006,8 @@ function bindReciterPicker(id,ayahOptions,initialSurah,initialAyah,compact){
     return list.filter(function(r){return r.code===st.recitationCode})[0]||list[0]||null;
   }
   function draw(){
+    if($(id)!==box||reciterState[id]!==st)return;
+    var existing=box.querySelector("select[id$=-reciter]");
     var targetParts=st.target.split(":").map(Number);
     var targetSurah=targetParts[0],targetAyah=targetParts[1];
     var chosen=chosenRecitation();
@@ -1004,10 +1023,7 @@ function bindReciterPicker(id,ayahOptions,initialSurah,initialAyah,compact){
       html+='<div class="small" style="margin-top:.75rem"><p class="err">تعذر جلب قائمة المشايخ من mp3quran الآن. تأكد من الاتصال وحاول مرة أخرى.</p>'
         +'<button type="button" class="btn-accent" data-rp="retry-reciters" style="margin-top:.5rem;padding:.375rem 1rem">حاول مرة أخرى</button></div>';
     }else{
-      var filtered=st.reciters.filter(function(r){return !st.search.trim()||r.name.indexOf(st.search.trim())>=0});
-      var shown=filtered;
-      var selRec=st.reciters.filter(function(r){return r.code===st.reciterCode})[0];
-      if(selRec&&!shown.some(function(r){return r.code===st.reciterCode}))shown.unshift(selRec);
+      var shown=existing?[]:st.reciters;
       html+='<div style="margin-top:.75rem;display:flex;flex-direction:column;gap:.5rem">'
         +'<div><label class="sr-only" for="'+id+'-search" style="position:absolute;width:1px;height:1px;overflow:hidden">ابحث عن شيخ</label>'
         +'<input id="'+id+'-search" class="input" placeholder="ابحث في '+ar(st.reciters.length)+' شيخًا… مثال: الحصري، العفاسي، ماهر" value="'+esc(st.search)+'"><div class="matches" aria-live="polite"></div></div>'
@@ -1058,15 +1074,17 @@ function bindReciterPicker(id,ayahOptions,initialSurah,initialAyah,compact){
     }
     if($(id)!==box||reciterState[id]!==st)return;
     box.innerHTML=html+"</div>";
+    var fresh=$(id+"-reciter");
+    if(existing&&fresh){fresh.replaceWith(existing);existing.value=st.reciterCode}
     bind();
   }
   function bind(){
     var search=$(id+"-search");
     var recSel=$(id+"-reciter");
-    if(recSel)recSel.addEventListener("change",function(){
+    if(recSel&&!existing)recSel.addEventListener("change",function(){
       st.reciterCode=recSel.value;st.recitationCode=null;st.audio=null;st.playError=null;
       try{localStorage.setItem("mp3quran-reciter",st.reciterCode)}catch(e){}
-      loadRecitations();draw();
+      loadRecitations();
     });
     var riwSel=$(id+"-riwayah");
     audioSearch(search,recSel,st.reciters||[],function(x){return x.name});
@@ -1089,15 +1107,15 @@ function bindReciterPicker(id,ayahOptions,initialSurah,initialAyah,compact){
       var chosen=chosenRecitation();if(!chosen)return;
     var requestedTarget=st.target;
       var parts=st.target.split(":").map(Number);
-      st.playing=true;st.playError=null;draw();
+      st.playing=true;st.playError=null;play.disabled=true;play.textContent="جارٍ جلب التلاوة…";
       Promise.all([
         fetchJson("https://api.mp3quran.net/v4/recitations/"+chosen.code+"/surahs/"+parts[0]),
-        fetchJson("https://api.mp3quran.net/v4/recitations/"+chosen.code+"/surahs/"+parts[0]+"/ayah-timings?ayah="+parts[1])
+        parts[1]===1?Promise.resolve(null):fetchJson("https://api.mp3quran.net/v4/recitations/"+chosen.code+"/surahs/"+parts[0]+"/ayah-timings?ayah="+parts[1])
           .catch(function(){return null})
       ]).then(function(res){
         if(reciterState[id]!==st)return; if($(id)!==box||st.target!==requestedTarget||chosen!==chosenRecitation()){st.playing=false;if($(id)===box)draw();return}
         var surahJson=res[0],timingJson=res[1];
-        var startMs=null;
+        var startMs=parts[1]===1?0:null;
         if(timingJson&&timingJson.data&&timingJson.data.ayahs&&timingJson.data.ayahs[0])startMs=timingJson.data.ayahs[0][1];
         st.audio={url:surahJson.data.files.original.url,startMs:startMs};
         st.playing=false;draw();
@@ -1118,7 +1136,7 @@ function bindReciterPicker(id,ayahOptions,initialSurah,initialAyah,compact){
     });
   }
   function loadReciters(){
-    st.recitersError=false;draw();
+    if(st.recitersError){st.recitersError=false;draw()}
     fetchJson("https://api.mp3quran.net/v4/reciters?all=true&locale=ar").then(function(j){
       st.reciters=j.data.map(function(r){return{code:r.code,name:r.name}});
       draw();
@@ -1962,7 +1980,7 @@ function drawMadinaSearch(){
     var needle=normalizeSearch(q),found=[];
     if(needle.length>=2){
       for(var i=0;i<AYAHS.length&&found.length<40;i++){
-        if(normalizeSearch(AYAHS[i].plain).indexOf(needle)>=0)found.push(AYAHS[i]);
+        if(AYAHS[i].searchable.indexOf(needle)>=0)found.push(AYAHS[i]);
       }
     }
     html+='<div style="margin-top:.75rem;display:flex;flex-direction:column;gap:.5rem">';
