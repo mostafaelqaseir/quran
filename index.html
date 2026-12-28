@@ -2459,16 +2459,49 @@ document.addEventListener("keydown",function(e){
 
 
 var bookPDF="https://altadabbur.com/uploads/downloads/القرآن_تدبر_وعمل_-_النسخة_العربية_-_مخفضة_الحجم.pdf";
+
+function bookStorage(action,blob){
+ return new Promise(function(resolve,reject){
+  var req=indexedDB.open("personal-tadabbur",1);
+  req.onupgradeneeded=function(){req.result.createObjectStore("files")};
+  req.onerror=req.onblocked=function(){reject(new Error("storage"))};
+  req.onsuccess=function(){
+   var db=req.result;
+   try{
+    var t=db.transaction("files",action==="get"?"readonly":"readwrite"),s=t.objectStore("files");
+    var op=action==="get"?s.get("arabic"):action==="clear"?s.delete("arabic"):s.put(blob,"arabic");
+    t.oncomplete=function(){db.close();resolve(op.result)};
+    t.onabort=function(){db.close();reject(t.error)};
+   }catch(e){db.close();reject(e)}
+  };
+ });
+}
 function readPDF(){
  var dialog=document.createElement("dialog");
  dialog.id="read-pdf";dialog.setAttribute("aria-label","القرآن تدبّر وعمل");
  dialog.innerHTML=`<header><strong>القرآن تدبّر وعمل</strong><button class="btn-accent" type="button">رجوع للمصحف</button></header>
  <div class="pdfnav" hidden><button class="btn-glass" data-dir="-1">السابق</button><input type="number" min="1" aria-label="صفحة الملف" style="width:4.5rem;text-align:center" class="input"><span></span><button class="btn-glass" data-dir="1">التالي</button><button class="btn-glass" aria-label="تكبير">＋</button><button class="btn-glass" aria-label="تصغير">−</button></div>
  <div class="paper" role="status">جارٍ فتح الكتاب…</div>
- <footer><a target="_blank" rel="noopener noreferrer" href="${bookPDF}">الملف الرسمي ↗</a><label class="btn-glass" tabindex="0">فتح PDF من الجهاز<input type="file" hidden accept="application/pdf,.pdf"></label><small>يُقرأ الملف المحلي على جهازك فقط.</small></footer>`;
+ <footer><small role="status" id="pdf-state"></small><label class="btn-glass" tabindex="0">اختيار ملف PDF<input type="file" hidden accept="application/pdf,.pdf"></label><button type="button" id="forget-book" hidden>إزالة النسخة المحلية</button></footer>`;
  document.body.appendChild(dialog);dialog.showModal();
  var paper=dialog.querySelector(".paper"),nav=dialog.querySelector(".pdfnav"),file=dialog.querySelector("input[type=file]"),page=nav.querySelector("input"),btns=nav.querySelectorAll("button");
  var job,doc,task,url,serial=0,zoom=1,pos=1,watcher;
+
+ var activeFile,forget=dialog.querySelector("#forget-book"),status=dialog.querySelector("#pdf-state");
+ function intro(){
+  nav.hidden=true;paper.hidden=false;forget.hidden=true;
+  paper.innerHTML=`<section class="glass card" style="max-width:32rem;margin:5vh auto;text-align:start;line-height:1.9"><h2>أضف كتابك مرة واحدة</h2>
+  <p>لو عندك نسخة «القرآن تدبّر وعمل» بصيغة PDF، اخترها الآن. وإن لم تكن لديك، افتح الملف الرسمي واحفظه في «الملفات»، ثم ارجع هنا.</p>
+  <a style="color:var(--accent)" href="${bookPDF}" target="_blank" rel="noopener noreferrer">١. فتح ملف الكتاب الرسمي ↗</a>
+  <p class="small">على الآيفون والآيباد اختر «مشاركة» ثم «حفظ في الملفات».</p>
+  <button type="button" class="btn-accent">٢. اختيار الكتاب من الجهاز</button>
+  <p class="dim small">تُحفظ نسخة في هذا المتصفح لفتحها لاحقًا على آخر صفحة. لا تُرفع إلى الموقع. قد تُحذف عند مسح بيانات التصفح.</p></section>`;
+  paper.querySelector("button").onclick=function(){file.click()};
+ }
+ forget.onclick=async function(){
+  if(!confirm("إزالة النسخة المحفوظة في المتصفح؟ سيبقى الملف الأصلي على جهازك."))return;
+  try{await bookStorage("clear");cleanup();dialog.close()}catch(e){status.textContent="تعذّرت الإزالة."}
+ };
  function cleanup(){serial++;if(watcher)watcher.disconnect();if(task)task.cancel();if(job)job.destroy();if(url)URL.revokeObjectURL(url)}
  dialog.querySelector("header button").onclick=function(){dialog.close()};
  dialog.onclose=function(){cleanup();dialog.remove()};
@@ -2489,35 +2522,42 @@ function readPDF(){
    var vp=sheet.getViewport({scale:scale*ratio}),canvas=document.createElement("canvas");
    canvas.width=Math.ceil(vp.width);canvas.height=Math.ceil(vp.height);canvas.style.width=v.width*scale+"px";canvas.style.height=v.height*scale+"px";
    task=sheet.render({canvasContext:canvas.getContext("2d"),viewport:vp});await task.promise;
-   if(seq!==serial)return;task=null;paper.replaceChildren(canvas);paper.scrollTop=0;store("readpdf-"+file.files[0].size,pos);
+   if(seq!==serial)return;task=null;paper.replaceChildren(canvas);paper.scrollTop=0;store("readpdf-"+activeFile.size,pos);
   }catch(e){if(seq===serial)paper.textContent="تعذر رسم هذه الصفحة. جرّب صفحة أخرى."}
  }
  btns[0].onclick=function(){show(pos-1)};btns[1].onclick=function(){show(pos+1)};
  btns[2].onclick=function(){zoom=Math.min(4,zoom+.5);show(pos)};btns[3].onclick=function(){zoom=Math.max(1,zoom-.5);show(pos)};
  page.onchange=function(){show(Number(page.value))};
- file.onchange=async function(){
-   var f=file.files[0];if(!f)return;
+ file.onchange=function(){var f=file.files[0];if(f){file.value="";openLocal(f,true)}};
+ async function openLocal(f,save){
+   activeFile=f;status.textContent="";forget.hidden=true;
    cleanup();var id=serial;task=null;doc=null;job=null;
    var frame=dialog.querySelector("iframe");if(frame)frame.remove();
    paper.hidden=false;nav.hidden=true;paper.textContent="جارٍ تجهيز صفحات الكتاب…";
+   if(!(await f.slice(0,1024).text()).includes("%PDF-")){intro();status.textContent="اختر ملف PDF صالحًا.";return}
+   if(id!==serial)return;
+   if(save){
+    status.textContent="جارٍ الحفظ في المتصفح…";
+    bookStorage("set",f).then(function(){if(f===activeFile){forget.hidden=false;status.textContent="محفوظ في هذا المتصفح"}}).catch(function(){if(f===activeFile)status.textContent="تعذّر الحفظ. الملف مفتوح لهذه الجلسة فقط."});
+   }else{status.textContent="نسختك المحفوظة";forget.hidden=false}
    try{
     var cdn="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/5.4.54/";
     var lib=await import(cdn+"pdf.min.mjs");if(id!==serial)return;
     lib.GlobalWorkerOptions.workerSrc=cdn+"pdf.worker.min.mjs";
-    var bytes=await f.arrayBuffer();if(id!==serial)return;
-    job=lib.getDocument({data:bytes,isEvalSupported:false});var pdf=await job.promise;if(id!==serial)return;
+    url=URL.createObjectURL(f);
+    job=lib.getDocument({url:url,isEvalSupported:false});var pdf=await job.promise;if(id!==serial)return;
     doc=pdf;zoom=1;nav.hidden=false;page.max=doc.numPages;nav.querySelector("span").textContent="من "+ar(doc.numPages);
     show(load("readpdf-"+f.size,1));watcher=new ResizeObserver(function(){show(pos)});watcher.observe(paper);
-   }catch(e){if(id===serial){url=URL.createObjectURL(f);native(url)}}
+   }catch(e){if(id===serial){if(!url)url=URL.createObjectURL(f);native(url);status.textContent="عارض المتصفح · قد لا يُحفظ موضع القراءة"}}
  };
- native(bookPDF);
+ bookStorage("get").then(function(f){if(dialog.open&&!activeFile){if(f)openLocal(f,false);else intro()}}).catch(function(){if(dialog.open&&!activeFile)intro()});
 }
 function renderTad(app,verse,tab){
  app.innerHTML=(verse?"":backBar("القرآن تدبّر وعمل"))+`
  <div class="tad">
  <div id="study-tools">
  <button type="button" class="btn-accent study-btn" id="openBook">📖 قراءة الكتاب هنا</button>
- <p class="small">قد يستغرق تحميل الكتاب بعض الوقت. ${verse?"صفحة المصحف "+ar(verse.page):""}</p>
+ <p class="small">اختر ملف الكتاب مرة واحدة ليظلّ معك في هذا المتصفح. ${verse?"صفحة المصحف "+ar(verse.page):""}</p>
  <div class="wrapflex"><a class="btn-glass study-btn" href="https://altadabbur.com/quran" target="_blank" rel="noopener noreferrer">الوقفات والتوجيهات والأعمال ↗</a>
  <a class="btn-glass study-btn" href="https://altadabbur.com/quran/audio" target="_blank" rel="noopener noreferrer">🎧 تسجيل الكتاب ↗</a></div></div>
  <section class="glass card tad" style="margin-top:0">
