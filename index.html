@@ -116,13 +116,20 @@ ol.steps li{margin:.35rem 0}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){.rise,.branch,.sheet,.ornament-spin,.glow-breath,.page-flip-next,.page-flip-prev,.edge-handle,.side-menu-panel.right,.side-menu-panel.left,.side-menu-backdrop{animation:none}.dock-item,.dock-item .dock-label,.deck-card,.deck-flip{transition:none}}
 
-#source-reader{width:min(98vw,72rem);height:94vh;height:94dvh;padding:0;border:0;border-radius:1rem;background:var(--surface-solid);color:var(--text)}
-#source-reader[open]{display:flex;flex-direction:column}
-#source-reader::backdrop{background:#071f1bcc}
-#source-reader header{padding:.6rem;display:flex;align-items:center;justify-content:space-between;gap:.4rem;flex-wrap:wrap}
-#source-reader iframe{width:100%;flex:1;min-height:0;border:0;background:white}
-#source-reader a{color:var(--accent)}
-#source-reader button,.saved-btn,.study-btn{padding:.6rem .85rem;border-radius:1rem;font-weight:600}
+.saved-btn,.study-btn{padding:.6rem .85rem;border-radius:1rem;font-weight:600}
+.grammar-tools{display:grid;gap:.65rem;margin:.85rem 0}
+.grammar-tools .input{min-width:0;max-width:100%;font-size:1rem}
+.grammar-picks,.grammar-cards{display:grid;gap:.7rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));align-items:start}
+.grammar-picks label{min-width:0;font-weight:600;font-size:.9rem}
+.grammar-list label{display:flex;align-items:center;gap:.6rem;text-align:start;padding:.65rem;border-bottom:1px solid var(--border);cursor:pointer}
+.grammar-list input{width:1.15rem;height:1.15rem;accent-color:var(--accent);flex-shrink:0}
+.grammar-cards>div{min-width:0;overflow-wrap:anywhere}
+.grammar-cards.multi article{max-height:62dvh;overflow:auto;margin-bottom:0!important}
+.grammar-cards.multi h4{position:sticky;top:-1rem;background:var(--surface-solid);padding:.55rem;border-radius:.6rem}
+.grammar-nav{display:flex;gap:.5rem;justify-content:space-between;margin:.6rem 0}
+.grammar-nav button,.grammar-tools button{padding:.55rem .85rem;border-radius:1rem}
+.grammar-tools [aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+
 #pin-page{font-size:.72rem;line-height:1.3;max-width:4rem;padding:.25rem;border-radius:.8rem;height:2.75rem}
 #pin-page[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
 #sheet-tab-body .tad{gap:.55rem}
@@ -358,18 +365,10 @@ function savedView(app){
  app.innerHTML=html;
  app.querySelectorAll("[data-verse]").forEach(function(b){b.onclick=function(){openAyah(ayahByKey[b.dataset.verse],false,null,b.dataset.tab)}});
 }
-function officialReader(kind,page){
- var urls={book:"https://altadabbur.com/books/arabic",quran:"https://altadabbur.com/quran",audio:"https://altadabbur.com/quran/audio"};
- var url=urls[kind];if(!url)return;
- var d=document.createElement("dialog");d.id="source-reader";d.setAttribute("aria-label","القرآن تدبر وعمل");
- d.innerHTML='<header><button type="button" class="btn-accent">رجوع</button><b>القرآن تدبّر وعمل</b><a target="_blank" rel="noopener noreferrer" href="'+url+'">فتح في موقع المصدر ↗</a></header><small style="padding:0 .75rem .5rem">'+(page?'اختر الصفحة '+ar(page)+' في عارض المصدر. ':'')+'إذا لم يظهر المحتوى استخدم رابط المصدر.</small><iframe title="موقع القرآن تدبر وعمل" referrerpolicy="no-referrer" src="'+url+'"></iframe>';
- document.body.appendChild(d);d.querySelector("button").onclick=function(){d.close()};d.onclose=function(){d.remove()};d.showModal();
-}
 document.addEventListener("click",function(e){
- var b=e.target.closest("[data-source-reader],[data-read-page]");
+ var b=e.target.closest("[data-read-page]");
  if(!b)return;
  if(b.dataset.readPage)jumpPage(Number(b.dataset.readPage));
- else officialReader(b.dataset.sourceReader,selected?selected.ayah.page:null);
 });
 var lastRead=load("mushaf-html-lastread",null);
 var homeState={query:"",showSurahs:false};
@@ -949,8 +948,84 @@ function bookEntriesHtml(entries,surahLabel,surah,ayah,page,kind){
   });
   return html;
 }
+
+function grammarBooks(box,surah,ayah,title,page){
+ var base="https://api.quranpedia.net/v1/ayah/"+surah+"/"+ayah+"/";
+ var prefs=load("irab-sources-v1",{})||{};
+ var multi=!!prefs.multi,ids=Array.isArray(prefs.ids)?prefs.ids.map(String):[];
+ var current=String(prefs.current||"");
+ box.innerHTML='<p class="dim">جارٍ تحميل فهرس الكتب…</p>';
+ Promise.all([fetchJson(base+"e3rab"),fetchJson("https://api.quranpedia.net/v1/ayah/1/1/e3rab").catch(function(){return []})]).then(function(res){
+  if(!box.isConnected)return;
+  var available=new Set(res[0].map(function(b){return String(b.id)})),catalog=new Map();
+  res[1].concat(res[0]).forEach(function(b){catalog.set(String(b.id),b)});
+  var books=Array.from(catalog.values());
+  if(!books.length){box.innerHTML=bookEntriesHtml([],title,surah,ayah,page,"irab");return}
+  if(!catalog.has(current))current=String((res[0][0]||books[0]).id);
+  ids=ids.filter(function(id){return catalog.has(id)});
+  if(!ids.length)ids=[current];
+  box.innerHTML=`<div class="grammar-tools">
+  <div class="wrapflex"><button class="btn-glass" data-mode="one">كتاب واحد</button><button class="btn-glass" data-mode="many">مقارنة الكتب</button></div>
+  <input type="search" class="input" aria-label="بحث باسم الكتاب أو المؤلف" placeholder="ابحث باسم الكتاب أو المؤلف…">
+  <div class="grammar-picks"><label>الكتاب<select class="input" aria-label="الكتاب"></select></label><label>المؤلف<select class="input" aria-label="المؤلف"></select></label></div>
+  <div class="grammar-list"></div>
+  <div class="wrapflex" data-bulk><button class="btn-glass" data-all>تحديد الكل</button><button class="btn-glass" data-none>إلغاء التحديد</button></div>
+  <small class="dim" role="status"></small></div>
+  <div class="grammar-cards"></div><details style="margin-top:1rem"><summary style="cursor:pointer">دروس وكتب إضافية</summary>${irabLessonsHtml()}</details>`;
+  function q(s){return box.querySelector(s)}
+  var one=q('[data-mode="one"]'),many=q('[data-mode="many"]'),search=q("input"),list=q(".grammar-list"),cards=q(".grammar-cards"),status=q("[role=status]"),picks=q(".grammar-picks"),selects=picks.querySelectorAll("select");
+  function clean(x){return String(x).normalize("NFKD").replace(/[ً-ٰٟـۖ-ۭ]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/\s/g,"").toLowerCase()}
+  function filtered(){var term=clean(search.value);return books.filter(function(b){return clean(b.name+" "+(b.author||"")).includes(term)})}
+  function controls(){
+   one.setAttribute("aria-pressed",String(!multi));many.setAttribute("aria-pressed",String(multi));picks.hidden=multi;q("[data-bulk]").hidden=!multi;
+   var shown=filtered();list.innerHTML="";
+   selects.forEach(function(sel,index){
+    sel.length=0;
+    if(!shown.some(function(b){return String(b.id)===current}))sel.add(new Option(shown.length?"اختر من النتائج":"لا توجد نتائج",""));
+    shown.forEach(function(b){var author=b.author||"غير مذكور";sel.add(new Option(index?author+" · "+b.name:b.name+" · "+author,b.id))});
+    sel.value=shown.some(function(b){return String(b.id)===current})?current:"";
+   });
+   if(multi)shown.forEach(function(b){
+    var label=document.createElement("label"),check=document.createElement("input"),id=String(b.id);
+    check.type="checkbox";check.checked=ids.includes(id);
+    check.onchange=function(){ids=check.checked?ids.concat(id):ids.filter(function(x){return x!==id});if(check.checked)current=id;results()};
+    label.append(check,document.createTextNode(b.name+" — "+(b.author||"غير مذكور")));list.appendChild(label);
+   });
+   if(!shown.length)list.textContent="لا توجد نتائج مطابقة.";
+  }
+  function results(){
+   store("irab-sources-v1",{current:current,ids:ids,multi:multi});
+   var active=multi?ids:[current];
+   status.textContent=multi?(ids.length?"الكتب المحددة: "+ar(ids.length)+" · اختر كتابين أو أكثر للمقارنة":"حدّد الكتب التي تريد عرضها"):"يمكنك اختيار الكتاب أو اسم مؤلفه.";
+   cards.classList.toggle("multi",active.length>1);cards.innerHTML="";
+   active.forEach(function(id){
+    var b=catalog.get(id),slot=document.createElement("div");cards.appendChild(slot);
+    function message(msg){slot.innerHTML='<section class="inner-card card"><b>'+esc(b.name)+'</b><p class="small">'+esc(b.author||"")+'</p><p>'+msg+'</p></section>'}
+    if(!available.has(id)){message("لا يتوفر إعراب لهذه الآية في هذا المصدر.");return}
+    function request(){
+      message("جارٍ جلب الإعراب…");
+      fetchJson(base+"book/"+id).then(function(j){
+       var text=(j.content||[]).map(function(c){return htmlToText(c.text||"")}).filter(Boolean).join("\n\n");
+       if(!text){message("لا يوجد نص متاح لهذه الآية في هذا المصدر.");return}
+       slot.innerHTML=bookEntriesHtml([{bookName:b.name,author:b.author,text:text}],title,surah,ayah,page,"irab");
+      }).catch(function(){message('تعذر تحميل النص. <button class="btn-glass saved-btn">إعادة المحاولة</button>');slot.querySelector("button").onclick=request});
+    }
+    request();
+   });
+  }
+  function refresh(){controls();results()}
+  one.onclick=function(){multi=false;search.value="";refresh()};
+  many.onclick=function(){if(!ids.includes(current))ids=[current];multi=true;search.value="";refresh()};
+  q("[data-all]").onclick=function(){ids=books.map(function(b){return String(b.id)});search.value="";refresh()};
+  q("[data-none]").onclick=function(){ids=[];refresh()};
+  search.oninput=function(){controls();var matches=filtered();if(!multi&&matches.length===1){current=String(matches[0].id);controls();results()}else if(!multi){results();if(search.value)status.textContent="النتيجة الحالية تبقى حتى اختيار مصدر آخر"}};
+  selects.forEach(function(sel){sel.onchange=function(){if(sel.value){current=sel.value;search.value="";refresh()}}});
+  refresh();
+ }).catch(function(){box.innerHTML='<p>تعذّر تحميل فهرس الإعراب.</p><button class="btn-glass saved-btn">إعادة المحاولة</button>';box.querySelector("button").onclick=function(){grammarBooks(box,surah,ayah,title,page)}});
+}
 function loadBookEntries(containerId,service,surah,ayah,surahLabel,page,errorText,withLessons){
   var box=$(containerId);if(!box)return;
+  if(service==="e3rab"){grammarBooks(box,surah,ayah,surahLabel,page);return}
   box.innerHTML='<p class="dim small">جارٍ الجلب من مصدره…</p>';
   fetchQuranpediaBooks(service,surah,ayah).then(function(entries){
     var el=$(containerId);if(!el)return;
@@ -971,7 +1046,7 @@ function irabViewHtml(){
   var info=surahByNum[irabState.surah];
   var html=backBar("إعراب المصحف")
     +'<div class="glass rise card" style="text-align:center"><p style="font-size:1.5rem;font-weight:700;margin:0">إعراب القرآن الكريم</p>'
-    +'<p class="dim small" style="margin-top:.25rem;line-height:1.7">إعراب كل آية كلمةً كلمة وحرفًا حرفًا، من خمسة كتب مشهورة: الجدول في إعراب القرآن لمحمود صافي، والتبيان للعكبري، والمجتبى من مشكل إعراب القرآن للخراط، وإعراب القرآن لابن النحاس، وإعراب القرآن لمجموعة من المؤلفين — مع دروس وقنوات تشرح الإعراب.</p></div>'
+    +'<p class="dim small">اختر آية، ثم استعرض إعرابها من كتاب واحد أو قارن بين عدة كتب.</p></div>'
     +'<div class="glass rise" style="margin-top:.75rem;display:flex;flex-wrap:wrap;align-items:flex-end;gap:.5rem;border-radius:var(--radius);padding:1rem">'
     +'<div style="flex:1;min-width:10rem"><label for="irab-surah" class="small" style="font-weight:600">السورة</label>'
     +'<select id="irab-surah" class="input" style="margin-top:.25rem;font-weight:600">';
@@ -984,15 +1059,20 @@ function irabViewHtml(){
   if(irabState.shown){
     html+='<div class="glass rise" style="margin-top:.75rem;border-radius:var(--radius);padding:1rem">'
       +'<h3 style="margin:0">إعراب سورة '+esc(surahName(irabState.shown.surah))+" — الآية "+ar(irabState.shown.ayah)+"</h3>"
+      +'<div class="grammar-nav"><button class="btn-glass" id="gprev" '+(irabState.shown.ayah===1&&irabState.shown.surah===1?"disabled":"")+'>الآية السابقة</button><button class="btn-glass" id="gnext" '+(irabState.shown.ayah===6&&irabState.shown.surah===114?"disabled":"")+'>الآية التالية</button></div>'
+      +'<p class="quran-text" style="font-size:1.45rem;line-height:2;text-align:center">'+esc(ayahByKey[irabState.shown.surah+":"+irabState.shown.ayah].plain)+'</p>'
       +'<div id="irab-view-body" style="margin-top:1rem"></div></div>';
   }
   return html;
 }
 function bindIrabView(){
   var sel=$("irab-surah"),input=$("irab-ayah");
-  if(sel)sel.addEventListener("change",function(){irabState.surah=Number(sel.value);render()});
+  if(sel)sel.onchange=function(){irabState.surah=Number(sel.value);irabState.ayahInput="1";showIrab()};
+  function step(n){var x=irabState.shown,a=AYAHS[AYAHS.indexOf(ayahByKey[x.surah+":"+x.ayah])+n];if(a){irabState.surah=a.surah;irabState.ayahInput=String(a.ayah);showIrab()}}
+  if($("gprev"))$("gprev").onclick=function(){step(-1)};
+  if($("gnext"))$("gnext").onclick=function(){step(1)};
   if(input){
-    input.addEventListener("input",function(){irabState.ayahInput=input.value});
+    input.addEventListener("input",function(){input.setCustomValidity("");irabState.ayahInput=input.value});
     input.addEventListener("keydown",function(e){if(e.key==="Enter")showIrab()});
   }
   if(irabState.shown){
@@ -1008,7 +1088,7 @@ function showIrab(){
   if(Number.isInteger(n)&&n>=1&&n<=max){
     irabState.shown={surah:irabState.surah,ayah:n};
     render();
-  }
+  }else{var input=$("irab-ayah");input.setCustomValidity("اختر رقم آية من ١ إلى "+ar(max));input.reportValidity()}
 }
 
 /* اختيار الشيخ والرواية من mp3quran والاستماع من الآية */
@@ -2350,7 +2430,7 @@ document.addEventListener("click",function(e){
   else if(act==="show-irab")showIrab();
 });
 document.addEventListener("keydown",function(e){
-  if($("source-reader")||$("playerDialog").open)return;
+  if($("playerDialog").open)return;
   if(e.key==="Escape"){
     if(selected)closeSheet();
     else if(menuSide){menuSide=null;renderChrome()}
@@ -2370,10 +2450,10 @@ function renderTad(app,verse,tab){
  app.innerHTML=(verse?"":backBar("القرآن تدبّر وعمل"))+`
  <div class="tad">
  <div id="study-tools">
- <p class="small">من موقع القرآن تدبّر وعمل · اختر الوقفات التدبّرية أو التوجيهات أو الأعمال داخل المصحف الإلكتروني.</p>
- <div class="wrapflex"><button class="btn-accent study-btn" data-source-reader="quran">الوقفات والتوجيهات والأعمال</button>
- <button class="btn-glass study-btn" data-source-reader="book">📖 الكتاب العربي</button>
- <button class="btn-glass study-btn" data-source-reader="audio">🎧 تسجيل الكتاب</button></div></div>
+ <p class="small">تفتح مواد المشروع في تبويب مستقل. اختر الوقفات أو التوجيهات أو الأعمال في المصحف الإلكتروني. ${verse?"رقم صفحة الآية "+ar(verse.page):""}</p>
+ <div class="wrapflex"><a class="btn-accent study-btn" href="https://altadabbur.com/quran" target="_blank" rel="noopener noreferrer">الوقفات والتوجيهات والأعمال ↗</a>
+ <a class="btn-glass study-btn" href="https://altadabbur.com/books/arabic" target="_blank" rel="noopener noreferrer">📖 الكتاب العربي ↗</a>
+ <a class="btn-glass study-btn" href="https://altadabbur.com/quran/audio" target="_blank" rel="noopener noreferrer">🎧 تسجيل الكتاب ↗</a></div></div>
  <section class="glass card tad" style="margin-top:0">
  <h3 style="margin:0">وقفاتي الشخصية</h3>
  <div class="row" id="study-select"><label style="flex:2;min-width:0">السورة<select id="ts" class="input"></select></label><label style="flex:1;min-width:0">الآية<select id="ta" class="input"></select></label></div>
