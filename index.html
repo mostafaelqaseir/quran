@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>المصحف والتجويد</title>
+<title>القرآن الكريم</title>
 <meta name="description" content="المصحف كاملًا برواية حفص عن عاصم: مصحف المدينة صفحةً صفحة بثيمات زجاجية، وشجرتا المصحف وأحكام التجويد الملوّنة بمصادرها، وتفسير وإعراب وسبب نزول كل آية، وغريب القرآن وآراء العلماء المعاصرين وأحكام العربية.">
-<meta property="og:title" content="المصحف والتجويد">
+<meta property="og:title" content="القرآن الكريم">
 <meta property="og:description" content="المصحف كاملًا برواية حفص: مصحف المدينة كما طُبع، أحكام التجويد ملوّنة ومشروحة بمصادرها، تفسير وإعراب وسبب نزول كل آية، واستماع بصوت شيخك.">
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%93%96%3C/text%3E%3C/svg%3E">
@@ -116,6 +116,16 @@ ol.steps li{margin:.35rem 0}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){.rise,.branch,.sheet,.ornament-spin,.glow-breath,.page-flip-next,.page-flip-prev,.edge-handle,.side-menu-panel.right,.side-menu-panel.left,.side-menu-backdrop{animation:none}.dock-item,.dock-item .dock-label,.deck-card,.deck-flip{transition:none}}
 
+.dock .dock-item[data-view="listen"]{flex-direction:column;gap:2px;padding:.25rem .55rem}
+.dock [data-view="listen"] .dock-label{max-width:none;opacity:1;margin:0;font-size:.72rem}
+@media(max-width:600px){
+.dock{width:min(96vw,28rem);gap:0;padding:.25rem;border-radius:1.6rem}
+.dock .dock-item,.dock .dock-item[data-view="listen"]{flex:1;min-width:0;flex-direction:column;justify-content:center;gap:3px;padding:.4rem 0}
+.dock .dock-item .dock-label,.dock .dock-item.active .dock-label{max-width:100%;margin:0;opacity:1;font-size:clamp(.62rem,2.8vw,.75rem)}
+}
+#listen-player .input{min-width:0;max-width:100%}
+@media(max-width:600px){.dock-prefix{display:none}}
+
 .madina-glass{height:100vh;height:100dvh}
 #madina-scroll{min-height:0}
 #fit-stage{height:100%;display:flex;flex-direction:column}
@@ -139,7 +149,7 @@ ol.steps li{margin:.35rem 0}
      background), so it explains the working way to open the file. -->
 <div class="glass card" style="margin-top:12vh;text-align:center">
 <div aria-hidden="true" style="font-size:3rem;line-height:1.2">📖</div>
-<h1 style="margin:.5rem 0 0;font-size:1.6rem">المصحف والتجويد</h1>
+<h1 style="margin:.5rem 0 0;font-size:1.6rem">القرآن الكريم</h1>
 <p id="boot-status" style="margin:.5rem 0 0;font-weight:700;color:var(--accent)">جارٍ فتح المصحف…</p>
 <div class="src-box" style="margin-top:1.25rem;text-align:start;line-height:2">
 <p>إن لم يفتح المصحف، افتح الرابط في المتصفح وتأكد من تفعيل JavaScript.</p>
@@ -510,9 +520,8 @@ function homeHtml(){
   var html='<header class="rise" style="position:relative;padding-top:1.5rem;text-align:center">'
     +'<div aria-hidden="true" class="glow-breath" style="position:absolute;left:50%;top:.5rem;width:18rem;height:10rem;border-radius:999px;background:radial-gradient(closest-side,rgba(47,158,126,.35),transparent);filter:blur(24px)"></div>'
     +'<div style="position:relative">'+starOrnament()+"</div>"
-    +'<p class="quran-text" style="position:relative;margin:.5rem 0 0;font-size:26px;line-height:2;color:var(--accent)">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</p>'
-    +'<h1 style="margin:.25rem 0 0;font-size:1.875rem">المصحف والتجويد</h1>'
-    +'<p class="dim small" style="margin-top:.5rem">مصحف المدينة كما طُبع، وشجرتا المصحف والأحكام، وإعراب كل آية، والاستماع بصوت شيخك — برواية حفص عن عاصم</p></header>';
+    +'<h1 class="quran-text" style="margin:.5rem 0 0;font-size:2.35rem;line-height:1.75;color:var(--accent)">القرآن الكريم</h1>'
+    +'<p class="dim" style="margin:.25rem 0 0">قراءة وتلاوة وتدبّر</p></header>';
   html+=deckHtml();
   html+='<div class="rise rise-2" style="margin-top:.75rem;display:grid;gap:.75rem;grid-template-columns:1fr" id="knowledge-grid">';
   DATA.knowledgeSections.forEach(function(sec){
@@ -960,6 +969,14 @@ function bindReciterPicker(id,ayahOptions,initialSurah,initialAyah,compact){
           +esc(r.riwayah)+" — "+esc(STYLE_LABELS[r.style]||r.style)+(r.complete?"":" (غير مكتملة)")+"</option>";
       });
       html+="</select></div>";
+      if(id==="listen-player"){
+        html+='<div style="flex:1;min-width:9rem"><label for="listen-surah" class="small">السورة</label><select class="input" id="listen-surah">';
+        DATA.surahs.forEach(function(s){
+          html+='<option value="'+s[0]+'"'+(s[0]===targetSurah?" selected":"")+">"+ar(s[0])+" · "+esc(s[1])+"</option>";
+        });
+        html+="</select></div>";
+        ayahOptions=Array.from({length:surahByNum[targetSurah].ayahCount},function(_,i){return {surah:targetSurah,ayah:i+1}});
+      }
       if(ayahOptions.length>1){
         html+='<div style="flex:1;min-width:9rem"><label for="'+id+'-ayah" class="small" style="font-weight:600">ابدأ من آية</label>'
           +'<select id="'+id+'-ayah" class="input" style="margin-top:.25rem;font-weight:600">';
@@ -1007,6 +1024,10 @@ function bindReciterPicker(id,ayahOptions,initialSurah,initialAyah,compact){
     if(riwSel)riwSel.addEventListener("change",function(){
       st.recitationCode=riwSel.value;st.audio=null;st.playError=null;draw();
     });
+    var surahSelect=box.querySelector("#listen-surah");
+    if(surahSelect)surahSelect.onchange=function(){
+      st.target=surahSelect.value+":1";st.audio=null;st.playError=null;draw();
+    };
     var ayahSel=$(id+"-ayah");
     if(ayahSel)ayahSel.addEventListener("change",function(){
       st.target=ayahSel.value;st.audio=null;st.playError=null;draw();
@@ -1016,6 +1037,7 @@ function bindReciterPicker(id,ayahOptions,initialSurah,initialAyah,compact){
     var play=box.querySelector('[data-rp="play"]');
     if(play)play.addEventListener("click",function(){
       var chosen=chosenRecitation();if(!chosen)return;
+    var requestedTarget=st.target;
       var parts=st.target.split(":").map(Number);
       st.playing=true;st.playError=null;draw();
       Promise.all([
@@ -1023,6 +1045,7 @@ function bindReciterPicker(id,ayahOptions,initialSurah,initialAyah,compact){
         fetchJson("https://api.mp3quran.net/v4/recitations/"+chosen.code+"/surahs/"+parts[0]+"/ayah-timings?ayah="+parts[1])
           .catch(function(){return null})
       ]).then(function(res){
+        if($(id)!==box||st.target!==requestedTarget||chosen!==chosenRecitation()){st.playing=false;if($(id)===box)draw();return}
         var surahJson=res[0],timingJson=res[1];
         var startMs=null;
         if(timingJson&&timingJson.data&&timingJson.data.ayahs&&timingJson.data.ayahs[0])startMs=timingJson.data.ayahs[0][1];
@@ -1052,8 +1075,10 @@ function bindReciterPicker(id,ayahOptions,initialSurah,initialAyah,compact){
     }).catch(function(){st.recitersError=true;draw()});
   }
   function loadRecitations(){
+    var requestedReciter=st.reciterCode;
     st.recitations=null;st.recitationsError=false;st.recitationsLoading=true;
     fetchJson("https://api.mp3quran.net/v4/recitations?reciter="+st.reciterCode+"&locale=ar").then(function(j){
+      if(requestedReciter!==st.reciterCode)return;
       st.recitationsLoading=false;
       st.recitations={recitations:j.data.map(function(r){
         var slug="";
@@ -1063,6 +1088,7 @@ function bindReciterPicker(id,ayahOptions,initialSurah,initialAyah,compact){
       })};
       draw();
     }).catch(function(){
+      if(requestedReciter!==st.reciterCode)return;
       st.recitationsLoading=false;st.recitationsError=true;draw();
     });
   }
@@ -2034,6 +2060,7 @@ function renderDock(){
     {kind:"home",icon:"⌂",label:"الغلاف"},
     {kind:"mushaf",icon:"🌿",label:"شجرة المصحف"},
     {kind:"madina",icon:"📖",label:"مصحف المدينة"},
+    {kind:"listen",icon:"🎧",label:"الاستماع"},
     {kind:"rules",icon:"🌳",label:"شجرة الأحكام"},
     {kind:"irab",icon:"✍️",label:"إعراب المصحف"}
   ];
@@ -2041,7 +2068,7 @@ function renderDock(){
     var active=view.kind===item.kind||(item.kind==="rules"&&view.kind==="rule");
     return '<button type="button" class="dock-item'+(active?" active":"")+'" data-act="go" data-view="'+item.kind
       +'" aria-label="'+item.label+'"'+(active?' aria-current="page"':"")
-      +'><span aria-hidden="true">'+item.icon+'</span><span class="dock-label">'+item.label+"</span></button>";
+      +'><span aria-hidden="true">'+item.icon+'</span><span class="dock-label">'+('<span class="dock-prefix">'+(item.label.indexOf(" ")>0?item.label.split(" ")[0]+" ":"")+'</span>'+item.label.split(" ").pop())+"</span></button>";
   }).join("");
 }
 function renderHandles(){
@@ -2088,7 +2115,7 @@ function renderSideMenu(){
     +'<div class="side-menu-backdrop" data-menu-close="1" aria-hidden="true"></div>'
     +'<aside class="side-menu-panel '+side+'" id="side-panel">'
     +'<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:.75rem;padding:1rem 0 .75rem"><div>'
-    +'<p class="quran-text" style="font-size:22px;line-height:2;margin:0">المصحف والتجويد</p>'
+    +'<p class="quran-text" style="font-size:22px;line-height:2;margin:0">القرآن الكريم</p>'
     +'<p class="dim xs" style="margin-top:.125rem;line-height:1.6">اسحب المقبض العائم من أي حافة، يمينًا أو شمالًا، لتفتح هذه القائمة.</p></div>'
     +'<button type="button" aria-label="إغلاق القائمة" data-menu-close="1" style="display:flex;width:2.25rem;height:2.25rem;flex-shrink:0;align-items:center;justify-content:center;border-radius:999px;border:1px solid var(--border);background:var(--surface)">✕</button></div>'
     +'<nav aria-label="أقسام الكتاب" style="display:flex;flex-direction:column;gap:.5rem;padding-bottom:1.5rem">';
@@ -2195,7 +2222,12 @@ function render(){
     renderMadina();
   }else{
     $("madina").innerHTML="";
-    if(view.kind==="home"){app.innerHTML=homeHtml();bindHome()}
+    if(view.kind==="listen"){
+      app.innerHTML=backBar("الاستماع")+reciterPickerHtml("listen-player");
+      delete reciterState["listen-player"];
+      bindReciterPicker("listen-player",[],1,1,false);
+    }
+    else if(view.kind==="home"){app.innerHTML=homeHtml();bindHome()}
     else if(view.kind==="mushaf"){app.innerHTML=mushafTreeHtml();bindReader()}
     else if(view.kind==="rules")app.innerHTML=rulesTreeHtml();
     else if(view.kind==="rule")app.innerHTML=ruleDetailHtml(view.code);
