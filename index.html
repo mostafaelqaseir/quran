@@ -116,6 +116,15 @@ ol.steps li{margin:.35rem 0}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){.rise,.branch,.sheet,.ornament-spin,.glow-breath,.page-flip-next,.page-flip-prev,.edge-handle,.side-menu-panel.right,.side-menu-panel.left,.side-menu-backdrop{animation:none}.dock-item,.dock-item .dock-label,.deck-card,.deck-flip{transition:none}}
 
+.tad{display:grid;gap:.85rem;margin-top:1rem}
+.tad a,.tad-entry{display:flex;align-items:center;gap:.8rem;text-align:start;padding:1rem;border-radius:var(--radius);text-decoration:none;color:var(--text);width:100%}
+.tad-entry{margin-top:1rem}
+.tad small,.tad-entry small{display:block;color:var(--dim);line-height:1.7}
+.tad .tad-icon,.tad-entry .tad-icon{font-size:1.6rem}
+.tad a>span:last-child,.tad-entry>span:last-child{margin-inline-start:auto;color:var(--accent)}
+.tad label{display:block;font-weight:600}
+.tad textarea{resize:vertical;min-height:5rem;margin-top:.4rem}
+
 #fab{position:fixed;left:1rem;bottom:calc(6rem + env(safe-area-inset-bottom));z-index:25;border-radius:2rem;padding:.65rem 1rem;box-shadow:0 5px 18px #102a2440}
 @media(min-width:850px){#fab{bottom:calc(1.5rem + env(safe-area-inset-bottom))}}
 @media(max-width:849px){#app{padding-bottom:calc(10rem + env(safe-area-inset-bottom))}}
@@ -551,6 +560,7 @@ function homeHtml(){
     +'<h1 class="quran-text" style="margin:.5rem 0 0;font-size:2.35rem;line-height:1.75;color:var(--accent)">القرآن الكريم</h1>'
     +'<p class="dim" style="margin:.25rem 0 0">قراءة وتلاوة وتدبّر</p></header>';
   html+=deckHtml();
+  html+='<button type="button" class="glass tad-entry" data-act="go" data-view="tad"><span class="tad-icon" aria-hidden="true">🌱</span><span><b>القرآن تدبّر وعمل</b><small>قراءة الكتاب والاستماع إليه وتدوين وقفاتك</small></span><span>←</span></button>';
   html+='<div class="rise rise-2" style="margin-top:.75rem;display:grid;gap:.75rem;grid-template-columns:1fr" id="knowledge-grid">';
   DATA.knowledgeSections.forEach(function(sec){
     var count=DATA.knowledge.filter(function(e){return e.section===sec.id}).length;
@@ -1076,9 +1086,9 @@ function bindReciterPicker(id,ayahOptions,initialSurah,initialAyah,compact){
     box.innerHTML=html+"</div>";
     var fresh=$(id+"-reciter");
     if(existing&&fresh){fresh.replaceWith(existing);existing.value=st.reciterCode}
-    bind();
+    bind(existing);
   }
-  function bind(){
+  function bind(existing){
     var search=$(id+"-search");
     var recSel=$(id+"-reciter");
     if(recSel&&!existing)recSel.addEventListener("change",function(){
@@ -2176,6 +2186,7 @@ function renderSideMenu(){
     {icon:"🌿",label:"شجرة المصحف",desc:"الأجزاء والأحزاب والأرباع والسور",target:"mushaf",active:view.kind==="mushaf"||view.kind==="reader"},
     {icon:"🌳",label:"شجرة أحكام التجويد",desc:"الأحكام ملونة وبمصادرها",target:"rules",active:view.kind==="rules"||view.kind==="rule"},
     {icon:"✍️",label:"إعراب المصحف",desc:"إعراب كل آية من كتبه",target:"irab",active:view.kind==="irab"},
+    {icon:"🌱",label:"القرآن تدبّر وعمل",desc:"الكتاب والتسجيل الصوتي ووقفاتي",target:"tad",active:view.kind==="tad"},
     {icon:"🔤",label:"غريب القرآن",desc:ar(kCount("gharib"))+" مدخلًا من كتب الغريب",target:"knowledge:gharib",active:view.kind==="knowledge"&&view.section==="gharib"},
     {icon:"🔭",label:"آراء العلماء المعاصرين",desc:ar(kCount("contemporary"))+" مسألة بوجهتي النظر والمصادر",target:"knowledge:contemporary",active:view.kind==="knowledge"&&view.section==="contemporary"},
     {icon:"🕌",label:"أحكام العربية وإعجازها",desc:ar(kCount("arabic"))+" بابًا منها واو الثمانية بخلافها",target:"knowledge:arabic",active:view.kind==="knowledge"&&view.section==="arabic"},
@@ -2286,6 +2297,51 @@ document.addEventListener("keydown",function(e){
   else if(e.key==="ArrowLeft")madinaGoPage(madina.page-1);
 });
 
+
+function renderTad(app){
+ app.innerHTML=backBar("القرآن تدبّر وعمل")+`
+ <div class="tad">
+ <a class="glass" href="https://altadabbur.com/quran" target="_blank" rel="noopener noreferrer"><span class="tad-icon">📖</span><span><b>قراءة الكتاب</b><small>المصحف الإلكتروني على موقع القرآن تدبّر وعمل</small></span><span>↗</span></a>
+ <a class="glass" href="https://altadabbur.com/quran/audio" target="_blank" rel="noopener noreferrer"><span class="tad-icon">🎧</span><span><b>التسجيل الصوتي للكتاب</b><small>استمع إلى الكتاب على موقع المشروع</small></span><span>↗</span></a>
+ <section class="glass card tad" style="margin-top:0">
+ <h3 style="margin:0">وقفاتي الشخصية</h3>
+ <div class="row"><label style="flex:2;min-width:0">السورة<select id="ts" class="input"></select></label><label style="flex:1;min-width:0">الآية<select id="ta" class="input"></select></label></div>
+ <p class="quran-text" style="font-size:1.55rem;line-height:2;text-align:center;margin:0" id="tv"></p>
+ <label>ما الذي لفت انتباهي في الآية؟<textarea id="tn" class="input" maxlength="3000"></textarea></label>
+ <label>ما العمل الذي أريد تطبيقه؟<textarea id="tw" class="input" maxlength="1500"></textarea></label>
+ <small id="tstatus" role="status">تُحفظ ملاحظاتك تلقائيًا في هذا المتصفح فقط.</small>
+ <label id="savedLabel" hidden>وقفاتي المحفوظة<select class="input" id="savedT"></select></label>
+ </section></div>`;
+ var s=$("ts"),v=$("ta"),notes=$("tn"),work=$("tw"),list=$("savedT"),data={};
+ try{data=JSON.parse(localStorage.getItem("tad-notes-v1")||"{}")||{}}catch(e){}
+ DATA.surahs.forEach(function(x){s.add(new Option(ar(x[0])+" · "+x[1],x[0]))});
+ function key(){return s.value+":"+v.value}
+ function refresh(){
+   var keys=Object.keys(data).filter(function(k){return ayahByKey[k]});
+   $("savedLabel").hidden=!keys.length;list.length=0;list.add(new Option("اختر وقفة",""));
+   keys.forEach(function(k){var a=ayahByKey[k];list.add(new Option(surahName(a.surah)+" · "+ar(a.ayah),k))});
+ }
+ function load(){
+   var item=data[key()]||{};
+   $("tv").textContent=ayahByKey[key()].plain;
+   notes.value=item.note||"";work.value=item.work||"";
+   $("tstatus").textContent="تُحفظ ملاحظاتك تلقائيًا في هذا المتصفح فقط.";
+   list.value="";
+ }
+ function verses(n){
+   v.length=0;for(var i=1;i<=surahByNum[s.value].ayahCount;i++)v.add(new Option(ar(i),i));
+   v.value=n;load();
+ }
+ s.onchange=function(){verses(1)};v.onchange=load;
+ list.onchange=function(){var a=ayahByKey[list.value];if(a){s.value=a.surah;verses(a.ayah)}};
+ notes.oninput=work.oninput=function(){
+   if(notes.value||work.value)data[key()]={note:notes.value,work:work.value};else delete data[key()];
+   try{localStorage.setItem("tad-notes-v1",JSON.stringify(data));$("tstatus").textContent="تم الحفظ في هذا المتصفح فقط."}
+   catch(e){$("tstatus").textContent="تعذر الحفظ في المتصفح. انسخ ملاحظاتك قبل المغادرة."}
+   refresh();
+ };
+ refresh();verses(1);
+}
 function render(){
   var app=$("app");
   if(view.kind==="madina"){
@@ -2299,6 +2355,7 @@ function render(){
       delete reciterState["listen-player"];
       bindReciterPicker("listen-player",[],1,1,false);
     }
+    else if(view.kind==="tad")renderTad(app);
     else if(view.kind==="home"){app.innerHTML=homeHtml();bindHome()}
     else if(view.kind==="mushaf"){app.innerHTML=mushafTreeHtml();bindReader()}
     else if(view.kind==="rules")app.innerHTML=rulesTreeHtml();
