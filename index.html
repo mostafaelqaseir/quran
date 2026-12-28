@@ -115,6 +115,18 @@ ol.steps{list-style:decimal;padding-inline-start:1.25rem;font-size:.875rem;line-
 ol.steps li{margin:.35rem 0}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){.rise,.branch,.sheet,.ornament-spin,.glow-breath,.page-flip-next,.page-flip-prev,.edge-handle,.side-menu-panel.right,.side-menu-panel.left,.side-menu-backdrop{animation:none}.dock-item,.dock-item .dock-label,.deck-card,.deck-flip{transition:none}}
+
+.madina-glass{height:100vh;height:100dvh}
+#madina-scroll{min-height:0}
+#fit-stage{height:100%;display:flex;flex-direction:column}
+#madina-image-wrap{flex:1;min-height:0;position:relative}
+#fit-pan{position:absolute;inset:0;overflow:auto;direction:ltr}
+#fit-paper{position:relative;margin-inline:auto;direction:rtl}
+#madina-img-status:not([hidden]){position:absolute;inset:0;display:grid;place-content:center;overflow:auto}
+#verse-picker{text-align:center;font-size:.85rem;line-height:2.25rem}
+#verse-picker summary{cursor:pointer}
+#verse-picker>div{position:absolute;bottom:2.25rem;left:0;right:0;z-index:14;max-height:70%;overflow:auto;padding:.6rem;line-height:1.5}
+#fit-stage~button[data-madina]{top:auto!important;bottom:0;height:2.25rem!important;transform:none!important;width:2.75rem!important}
 </style>
 </head>
 <body>
@@ -130,13 +142,7 @@ ol.steps li{margin:.35rem 0}
 <h1 style="margin:.5rem 0 0;font-size:1.6rem">المصحف والتجويد</h1>
 <p id="boot-status" style="margin:.5rem 0 0;font-weight:700;color:var(--accent)">جارٍ فتح المصحف…</p>
 <div class="src-box" style="margin-top:1.25rem;text-align:start;line-height:2">
-<p style="margin:0"><b>إن بقيت هذه الشاشة ولم يفتح المصحف</b> فأنت تفتح الملف من <b>معاينة</b> تطبيق الملفات أو المحادثة على الآيفون، وهي تعرض الملف صفحةً ثابتة ولا تشغّله، فلا يظهر منه إلا الخلفية. الملف نفسه سليم، والطريقة التي يعمل بها على الآيفون هي:</p>
-<ol class="steps">
-<li>ارفع هذا الملف على استضافة مجانية مثل <bdi dir="ltr">Netlify Drop</bdi> (الخطوات كاملة داخل المصحف في قسم «نسخة HTML والنشر على فيسبوك»، وتحتاج كمبيوتر مرة واحدة).</li>
-<li>افتح <b>رابط</b> الموقع الناتج في <b>سفاري</b> على الآيفون، فيعمل المصحف كاملًا، ويمكنك إضافته إلى الشاشة الرئيسية من زر المشاركة.</li>
-<li>وعلى الكمبيوتر يعمل الملف مباشرة: افتحه بأي متصفح ويقرأ دون اتصال.</li>
-</ol>
-<p style="margin:0">ولإرساله لغيرك على الآيفون أرسل الرابط لا الملف نفسه، لأن الملف المرفق يفتح عندهم في المعاينة نفسها.</p>
+<p>إن لم يفتح المصحف، افتح الرابط في المتصفح وتأكد من تفعيل JavaScript.</p>
 </div>
 </div>
 </main>
@@ -275,6 +281,7 @@ var irabState={surah:1,ayahInput:"1",shown:{surah:1,ayah:1}};
 var deckState={index:0,flipped:false,paused:false,dragX:0,timer:null};
 
 function go(v){
+  if(v.kind==="madina"){madina.mode="image";madina.display.zoom=1}
   view=v;menuSide=null;
   if(v.kind==="reader")readerState.extraTo=v.toAyah||0;
   if(v.kind==="rule")ruleState.shown=20;
@@ -507,10 +514,6 @@ function homeHtml(){
     +'<h1 style="margin:.25rem 0 0;font-size:1.875rem">المصحف والتجويد</h1>'
     +'<p class="dim small" style="margin-top:.5rem">مصحف المدينة كما طُبع، وشجرتا المصحف والأحكام، وإعراب كل آية، والاستماع بصوت شيخك — برواية حفص عن عاصم</p></header>';
   html+=deckHtml();
-  html+='<button type="button" class="glass rise rise-2" data-act="go" data-view="html" style="margin-top:1rem;display:flex;width:100%;align-items:center;justify-content:space-between;border-radius:var(--radius);padding:1rem;text-align:start">'
-    +'<span><span style="display:block;font-weight:700">🌐 نسخة HTML موازية + النشر على فيسبوك</span>'
-    +'<span class="dim small" style="display:block;margin-top:.125rem;line-height:1.7">هذا الملف نفسه هو النسخة الموازية: التطبيق كله في ملف HTML واحد نسخةً طبق الأصل، قراءته تعمل دون اتصال والتفسير والاستماع يحتاجان اتصالًا وقت طلبهما، واعرف خطوة بخطوة كيف ترفعه على استضافة مجانية وتنشر رابطه على فيسبوك.</span></span>'
-    +'<span style="color:var(--accent)" aria-hidden="true">←</span></button>';
   html+='<div class="rise rise-2" style="margin-top:.75rem;display:grid;gap:.75rem;grid-template-columns:1fr" id="knowledge-grid">';
   DATA.knowledgeSections.forEach(function(sec){
     var count=DATA.knowledge.filter(function(e){return e.section===sec.id}).length;
@@ -652,41 +655,6 @@ function bindKnowledge(){
   });
 }
 
-/* نسخة HTML والنشر على فيسبوك */
-var FB_CAPTION="📖 المصحف والتجويد — المصحف كاملًا برواية حفص عن عاصم، صفحةً صفحة كما في مصحف المدينة، مع تلوين أحكام التجويد وشرح كل حكم بمصدره، وبحث بالكلمة وعلامات مرجعية. افتح الرابط واقرأ من هاتفك مباشرة، وشاركه ليصل لغيرك.";
-function htmlPublishHtml(){
-  var linkCls='style="font-weight:700;text-decoration:underline;text-underline-offset:4px"';
-  var html=backBar("نسخة HTML والنشر على فيسبوك");
-  html+='<section class="glass rise card"><h3 style="margin:0;font-size:1.125rem">١) هذه هي النسخة الموازية HTML</h3>'
-    +'<p class="dim small" style="margin-top:.5rem;line-height:1.9">هذا الملف نفسه (<bdi dir="ltr">index.html</bdi>) هو النسخة الموازية الكاملة من التطبيق: الغلاف وبطاقاته، مصحف المدينة ملء الشاشة بثيماته الزجاجية كلها ومنها ثيمات لوميير، شجرتا المصحف والأحكام، إعراب المصحف، وصفحات غريب القرآن وآراء العلماء المعاصرين وأحكام العربية، والقائمة الجانبية الزجاجية بمقبضها العائم على الحافتين. نص المصحف والأحكام والصفحات الثلاث وخط مجمع الملك فهد مضمّنة داخل الملف، فالقراءة تعمل دون اتصال؛ والتفسير وسبب النزول والإعراب والاستماع للمشايخ وصورة الصفحة المطبوعة تُجلب عند طلبها من مصادرها نفسها التي يستعملها التطبيق، فتحتاج اتصالًا بالإنترنت وقتها فقط.</p>'
-    +'<p class="dim small" style="margin-top:.5rem;line-height:1.9">علاماتك وآخر صفحة وآخر آية وثيمك تُحفظ على هذا الجهاز. وللحصول على نسخة محدّثة لاحقًا، نزّل ملف HTML من جديد من نسخة التطبيق واستبدل هذا الملف به.</p>'
-    +'<p class="small" style="margin-top:.75rem;line-height:1.9"><b>تنبيه للآيفون:</b> فتح ملف HTML من معاينة تطبيق الملفات أو من مرفق في محادثة لا يشغّله؛ يعرض الخلفية فقط بلا محتوى. الذي يعمل على الآيفون هو فتح <b>رابط</b> الملف بعد رفعه على استضافة (الخطوات بالأسفل) في سفاري، ثم إضافته إلى الشاشة الرئيسية من زر المشاركة إن أردت. وعلى الكمبيوتر يفتح الملف نفسه في أي متصفح ويعمل دون اتصال.</p></section>';
-  html+='<section class="glass rise rise-1 card" style="margin-top:1rem"><h3 style="margin:0;font-size:1.125rem">٢) كيف يوضع على فيسبوك؟</h3>'
-    +'<p class="small" style="margin-top:.5rem;line-height:1.9">فيسبوك لا يستضيف ملفات HTML ولا التطبيقات داخل المنشور؛ الذي يُنشر عليه هو <b>رابط</b>. فالطريقة على خطوتين: ترفع الملف على استضافة مجانية فيصبح له رابط عام، ثم تنشر الرابط في منشور على حسابك أو صفحتك أو مجموعة، فيظهر بعنوان «المصحف والتجويد» ووصفه، ويفتحه أي شخص بضغطة واحدة من هاتفه.</p>'
-    +'<h4 style="margin:1rem 0 0">الطريقة الأسهل: Netlify Drop (سحب وإفلات، مجانًا)</h4><ol class="steps">'
-    +'<li>أنشئ مجلدًا جديدًا على كمبيوترك، وضع ملف <bdi dir="ltr">index.html</bdi> هذا داخله كما هو دون تغيير اسمه.</li>'
-    +'<li>افتح <a href="https://app.netlify.com/drop" target="_blank" rel="noreferrer" '+linkCls+'>Netlify Drop</a> وسجّل الدخول بحساب مجاني أولًا، حتى يبقى الرابط ثابتًا بيدك وتقدر تحدّثه لاحقًا. (شرح Netlify الرسمي لطريقة السحب والإفلات <a href="https://docs.netlify.com/deploy/create-deploys/" target="_blank" rel="noreferrer" '+linkCls+'>هنا</a>.)</li>'
-    +'<li>اسحب المجلد وأفلته في منطقة الرفع، وانتظر ثوانيَ حتى يظهر رابط موقعك المنتهي بـ <bdi dir="ltr">netlify.app</bdi>.</li>'
-    +'<li>افتح الرابط على هاتفك للتأكد، وجرّبه دون تسجيل دخول حتى تتأكد أنه عام ويفتح لأي شخص.</li>'
-    +'<li>للتحديث لاحقًا: نزّل نسخة HTML جديدة من التطبيق، واستبدل الملف، واسحب المجلد مرة أخرى من صفحة موقعك في Netlify.</li></ol>'
-    +'<h4 style="margin:1rem 0 0">بديل: GitHub Pages</h4><ol class="steps">'
-    +'<li>أنشئ حسابًا على GitHub ومستودعًا عامًا جديدًا (Repository).</li>'
-    +'<li>ارفع الملف باسم <bdi dir="ltr">index.html</bdi> في جذر المستودع من Add file ثم Upload files.</li>'
-    +'<li>من Settings ثم Pages اختر Deploy from a branch، وفرع main، والمجلد الجذر، ثم Save.</li>'
-    +'<li>بعد دقائق يظهر رابط موقعك على نطاق github.io؛ هذا هو الرابط الذي تنشره على فيسبوك.</li></ol>'
-    +'<h4 style="margin:1rem 0 0">٣) انشر الرابط على فيسبوك</h4><ol class="steps">'
-    +'<li>انسخ رابط موقعك كاملًا كما هو، يبدأ بـ <bdi dir="ltr">https://</bdi>.</li>'
-    +'<li>افتح فيسبوك وابدأ منشورًا جديدًا على حسابك أو صفحتك أو مجموعة، والصق الرابط.</li>'
-    +'<li>انتظر ثوانيَ حتى تظهر بطاقة معاينة بعنوان المصحف ووصفه؛ بعد ظهورها يمكنك حذف نص الرابط من المنشور وستبقى البطاقة قابلة للضغط.</li>'
-    +'<li>اكتب سطرًا يعرّف بالمصحف (نص جاهز بالأسفل)، واختر الجمهور «العامة» إن أردت وصوله لأي شخص، ثم انشر.</li>'
-    +'<li>ثبّت المنشور أعلى صفحتك، وضع الرابط أيضًا في قسم «حول» أو خانة الموقع الإلكتروني للصفحة.</li></ol>'
-    +'<p class="dim small" style="margin-top:.75rem;line-height:1.9">وبدون استضافة أصلًا: يمكنك إرسال ملف HTML نفسه كملف مرفق عبر ماسنجر أو واتساب، ومن يستلمه على كمبيوتر يفتحه في متصفحه ويقرأ دون اتصال؛ أما على الآيفون فالمرفق يفتح في معاينة لا تشغّله، فأرسل لهم رابط الموقع المستضاف بدل الملف.</p></section>';
-  html+='<section class="glass rise rise-2 card" style="margin-top:1rem"><h3 style="margin:0">نص جاهز لمنشور فيسبوك</h3>'
-    +'<p class="small" style="margin-top:.5rem;border-radius:.75rem;background:var(--surface-solid);padding:.75rem;line-height:1.9">'+esc(FB_CAPTION)+"</p>"
-    +'<button type="button" class="btn-glass" data-act="copy-caption" id="copy-caption-btn" style="margin-top:.75rem">نسخ نص المنشور</button>'
-    +'<p class="dim xs" style="margin-top:.5rem;line-height:1.6">الصق النص في المنشور، ثم الصق رابط موقعك بعده وانتظر بطاقة المعاينة قبل النشر.</p></section>';
-  return html;
-}
 
 /* شجرة المصحف */
 function mushafTreeHtml(){
@@ -1340,7 +1308,7 @@ var madina={
     var saved=Number(localStorage.getItem("madina-page")||load("mushaf-html-page",0));
     return Number.isInteger(saved)&&saved>=1&&saved<=604?saved:583;
   })(),
-  mode:localStorage.getItem("madina-mode")==="image"?"image":"app",
+  mode:"image",
   flipDir:"next",selectedKey:null,selectedWord:null,bars:true,
   panel:null,pillOpen:false,searchText:"",pageInput:"",
   display:(function(){
@@ -1394,12 +1362,26 @@ function madinaGoPage(n){
   var target=Math.min(604,Math.max(1,n));
   madina.flipDir=target>=madina.page?"next":"prev";
   madina.page=target;
+  if(madina.mode==="image")madina.display.zoom=1;
   saveMadina();
   renderMadina();
   var scroller=$("madina-scroll");
   if(scroller)scroller.scrollTop=0;
 }
+var pageObserver;
+function fitMadina(){
+  var pan=$("fit-pan"),paper=$("fit-paper"),img=$("madina-img");
+  if(!pan||!paper||!img)return;
+  var ratio=img.naturalHeight?img.naturalWidth/img.naturalHeight:654/960;
+  var w=pan.clientWidth,h=pan.clientHeight;
+  var width=Math.max(0,Math.min(w-4,(h-4)*ratio))*madina.display.zoom;
+  paper.style.width=width+"px";
+  paper.style.marginTop=Math.max(0,(h-width/ratio)/2)+"px";
+  pan.scrollLeft=Math.max(0,(width-w)/2);
+}
+window.addEventListener("resize",fitMadina);
 function renderMadina(){
+  if(pageObserver)pageObserver.disconnect();
   var box=$("madina");
   if(view.kind!=="madina"){box.innerHTML="";return}
   var c=madinaColors(),theme=c.theme;
@@ -1490,15 +1472,15 @@ function renderMadina(){
   }
   if(madina.mode==="image"){
     var padded=String(madina.page).padStart(3,"0");
-    html+='<div style="margin:0 auto;width:100%;max-width:48rem;padding:.25rem .75rem 1.5rem">'
-      +'<div id="madina-image-wrap" class="no-callout '+(madina.flipDir==="next"?"page-flip-next":"page-flip-prev")+'" style="position:relative">'
-      +'<div style="overflow:auto"><div style="position:relative;width:'+Math.round(madina.display.zoom*100)+'%">'
+    html+='<div id="fit-stage">'
+      +'<div id="madina-image-wrap" class="no-callout">'
+      +'<div id="fit-pan"><div id="fit-paper">'
       +'<img id="madina-img" src="https://motakafi-mushaf.pages.dev/images/hafs/'+padded+'.webp" alt="صفحة '+ar(madina.page)+' من مصحف المدينة المنورة برواية حفص كما طُبعت" draggable="false" style="width:100%;border-radius:6px;box-shadow:0 22px 50px rgba(10,50,80,.32);display:block">'
       +'<div id="madina-areas"></div></div></div>'
       +'<p id="madina-img-status" class="small" style="padding:1rem;text-align:center;color:'+theme.dim+'">جارٍ جلب صورة الصفحة '+ar(madina.page)+" من المصحف المطبوع…</p>"
       +"</div>";
     if(ayahs.length>0){
-      html+='<div style="margin-top:.75rem"><p class="xs" style="text-align:center;line-height:1.6;color:'+theme.dim+'">صورة الصفحة نفسها من طبعة مجمع الملك فهد، وآياتها وكلماتها قابلة للضغط والتحديد في مكانها. أو اختر الآية من هنا:</p>'
+      html+='<details id="verse-picker"><summary>اختيار آية</summary><div style="background:'+c.bg+'"><p class="xs" style="text-align:center;line-height:1.6;color:'+theme.dim+'">صورة الصفحة نفسها من طبعة مجمع الملك فهد، وآياتها وكلماتها قابلة للضغط والتحديد في مكانها. أو اختر الآية من هنا:</p>'
         +'<p id="madina-areas-error" class="xs err" style="margin-top:.25rem;text-align:center" hidden></p>'
         +'<div class="wrapflex" style="margin-top:.5rem;justify-content:center;gap:.375rem">';
       ayahs.forEach(function(a){
@@ -1507,7 +1489,7 @@ function renderMadina(){
           +(sel?"background:"+c.alt+";color:#fff":"background:"+theme.chip+";color:"+c.text)+'">'
           +esc(surahName(a.surah))+" "+ar(a.ayah)+"</button>";
       });
-      html+="</div></div>";
+      html+="</div></div></details>";
     }
     html+="</div>";
   }
@@ -1571,6 +1553,7 @@ function bindMadina(ayahs){
   box.querySelectorAll("[data-madina-mode]").forEach(function(el){
     el.addEventListener("click",function(){
       madina.mode=el.getAttribute("data-madina-mode");
+  if(madina.mode==="image")madina.display.zoom=1;
       madina.pillOpen=false;saveMadina();renderMadina();
     });
   });
@@ -1680,6 +1663,12 @@ function bindMadina(ayahs){
     var img=$("madina-img"),status=$("madina-img-status");
     var page=madina.page,padded=String(page).padStart(3,"0");
     if(img){
+      fitMadina();
+      img.addEventListener("load",fitMadina);
+      if(window.ResizeObserver){
+        pageObserver=new ResizeObserver(fitMadina);
+        pageObserver.observe($("fit-pan"));
+      }
       img.addEventListener("load",function(){if(status)status.hidden=true});
       img.addEventListener("error",function(){
         if(status){
@@ -1775,7 +1764,7 @@ function renderMadinaPanel(ayahs){
      {kind:"rules",label:"🌳 شجرة الأحكام"},{kind:"irab",label:"✍️ إعراب المصحف"}].forEach(function(item){
       body+='<button type="button" data-panel-go="'+item.kind+'" style="border-radius:1rem;padding:.75rem;font-weight:700;'+chipStyle+'">'+item.label+"</button>";
     });
-    body+='</div><button type="button" data-panel-go="html" style="width:100%;border-radius:1rem;padding:.75rem;font-weight:700;'+chipStyle+'">🌐 نسخة HTML + النشر على فيسبوك</button>'
+    body+='</div>'
       +'<div class="grid3">';
     DATA.knowledgeSections.forEach(function(sec){
       body+='<button type="button" data-panel-go="knowledge:'+sec.id+'" class="small" style="border-radius:1rem;padding:.75rem .5rem;font-weight:700;'+chipStyle+'">'+sec.icon+" "+esc(sec.title)+"</button>";
@@ -2094,7 +2083,6 @@ function renderSideMenu(){
     {icon:"🔤",label:"غريب القرآن",desc:ar(kCount("gharib"))+" مدخلًا من كتب الغريب",target:"knowledge:gharib",active:view.kind==="knowledge"&&view.section==="gharib"},
     {icon:"🔭",label:"آراء العلماء المعاصرين",desc:ar(kCount("contemporary"))+" مسألة بوجهتي النظر والمصادر",target:"knowledge:contemporary",active:view.kind==="knowledge"&&view.section==="contemporary"},
     {icon:"🕌",label:"أحكام العربية وإعجازها",desc:ar(kCount("arabic"))+" بابًا منها واو الثمانية بخلافها",target:"knowledge:arabic",active:view.kind==="knowledge"&&view.section==="arabic"},
-    {icon:"🌐",label:"نسخة HTML والنشر على فيسبوك",desc:"ملف واحد مستقل ودليل النشر خطوة بخطوة",target:"html",active:view.kind==="html"}
   ];
   var html='<div style="position:fixed;inset:0;z-index:45" role="dialog" aria-modal="true" aria-label="القائمة الجانبية">'
     +'<div class="side-menu-backdrop" data-menu-close="1" aria-hidden="true"></div>'
@@ -2184,20 +2172,6 @@ document.addEventListener("click",function(e){
     render();
   }
   else if(act==="show-irab")showIrab();
-  else if(act==="copy-caption"){
-    var done=function(){
-      el.textContent="تم النسخ ✓";
-      setTimeout(function(){el.textContent="نسخ نص المنشور"},2000);
-    };
-    if(navigator.clipboard&&navigator.clipboard.writeText){
-      navigator.clipboard.writeText(FB_CAPTION).then(done,function(){});
-    }else{
-      var ta=document.createElement("textarea");
-      ta.value=FB_CAPTION;document.body.appendChild(ta);ta.select();
-      try{document.execCommand("copy");done()}catch(err){}
-      ta.remove();
-    }
-  }
 });
 document.addEventListener("keydown",function(e){
   if(e.key==="Escape"){
@@ -2227,7 +2201,6 @@ function render(){
     else if(view.kind==="rule")app.innerHTML=ruleDetailHtml(view.code);
     else if(view.kind==="reader"){app.innerHTML=readerHtml(view);bindReader()}
     else if(view.kind==="irab"){app.innerHTML=irabViewHtml();bindIrabView()}
-    else if(view.kind==="html")app.innerHTML=htmlPublishHtml();
     else if(view.kind==="knowledge"){app.innerHTML=knowledgeHtml(view.section);bindKnowledge()}
     if(view.kind!=="home"&&deckState.timer){clearInterval(deckState.timer);deckState.timer=null}
   }
