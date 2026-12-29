@@ -292,6 +292,7 @@ var IRAB_LESSONS=[
  {title:"مجالس إعراب القرآن الكريم — د. فخر الدين قباوة",desc:"مقتطفات من مجالس الإعراب: دقائق نحوية في آيات القرآن وأسرار تراكيبها.",url:"https://momoonhujra.com/ar/course/fakhr-ad-din-kabava-fragmenty-madzhlisov-iraba-k"},
  {title:"شرح «الإعراب عن قواعد الإعراب» لابن هشام — سعيد عيظة الجابري",desc:"قواعد الإعراب نفسها: الجمل وأشباه الجمل وأحكامها، وهي مفتاح إعراب أي آية.",url:"http://www.youtube.com/playlist?list=PLWViHfnVDUfuZ8joh6AdsQyGMjKsH8N5W"},
  {title:"إعراب سورة الفاتحة كاملة — دار المعرفة",desc:"إعراب الفاتحة آيةً آية وكلمةً كلمة بشرح مبسط للمبتدئ.",url:"https://www.youtube.com/watch?v=Xi8_QZauRwc"},
+ {title:"الجدول في إعراب القرآن — تراث",desc:"محمود صافي · القراءة والنسخة المصورة",url:"https://turath.io/book/22916"},
  {title:"كتاب «الجدول في إعراب القرآن» — المكتبة الشاملة",desc:"الكتاب الكامل لمحمود صافي: إعراب القرآن كله وصرفه وبيانه، للقراءة والبحث.",url:"https://shamela.ws/book/22916"}];
 var STYLE_LABELS={murattal:"مرتل",mujawwad:"مجوّد",muallim:"معلّم",featured:"مميز",archival:"أرشيفي"};
 
@@ -372,6 +373,7 @@ function normalizeMapped(s,mode){
   var out="",map=[];
   for(var i=0;i<s.length;i++){
     var ch=s[i];
+    if(mode==="flexible"&&ch==="ٰ"&&s[i-1]==="ـ"){out+="ا";map.push(i);continue;}
     if(/[ً-ٰٟـۖ-ۭ]/.test(ch))continue;
     var c=ch;
     if(mode!=="exact"){
@@ -380,7 +382,7 @@ function normalizeMapped(s,mode){
       else if(c==="ة")c="ه";
       else if(c==="ؤ")c="و";
       else if(c==="ئ")c="ي";
-      if(c==="ا")continue;
+      if(mode==="loose"&&c==="ا")continue;
     }
     out+=c;map.push(i);
   }
@@ -686,11 +688,24 @@ function bindDeck(){
 }
 
 /* الغلاف */
+function verseQuery(t){
+ return t.replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[،؟!؛]/g," ").replace(/[.]+$/,"").replace(/\s+/g," ").trim();
+}
+function namedRef(q){
+ const m=q.match(/^(?:افتح\s+)?(?:سورة\s+)?(.+?)\s+(?:ال)?[اآأ]ي[ةه]\s+(\d+)$/);
+ if(!m)return q;
+ const book=DATA.surahs.find(s=>normalizeSearch(s[1])===normalizeSearch(m[1]));
+ return book?book[0]+":"+m[2]:q;
+}
+function verseIndex(a,mode){
+ const key="_search_"+mode;
+ return a[key]||(a[key]=normalizeMapped(a.plain,mode));
+}
 function homeHtml(){
-  var q=homeState.query.trim();
+  var q=namedRef(verseQuery(homeState.query)).replace(/^(?:افتح )?سور[ةه] /,"");
   var jump=q.replace(/[٠-٩]/g,function(d){return "٠١٢٣٤٥٦٧٨٩".indexOf(d)}).match(/^(\d{1,3})\s*[:：/.]\s*(\d{1,3})$/);
   var filtered=DATA.surahs.filter(function(s){
-    return !q||surahByNum[s[0]].name.indexOf(q)>=0||String(s[0])===q;
+    return !q||normalizeSearch(s[1]).includes(normalizeSearch(q))||String(s[0])===q;
   });
   var html='<header class="rise" style="position:relative;padding-top:1.5rem;text-align:center">'
     +'<div aria-hidden="true" class="glow-breath" style="position:absolute;left:50%;top:.5rem;width:18rem;height:10rem;border-radius:999px;background:radial-gradient(closest-side,rgba(47,158,126,.35),transparent);filter:blur(24px)"></div>'
@@ -716,9 +731,9 @@ function homeHtml(){
       +'<span style="color:var(--accent)" aria-hidden="true">←</span></button>';
   }
   html+='<div class="glass rise rise-3" style="margin-top:1rem;border-radius:var(--radius);padding:1rem">'
-    +'<label for="surah-search" class="small" style="font-weight:600">ابحث عن سورة، أو اكتب رقم الآية مثل ٢:٢٥٥</label>'
+    +'<label for="surah-search" class="small" style="font-weight:600">ابحث باسم السورة أو بجزء من آية أو برقمها</label>'
     +'<input id="surah-search" class="input" style="margin-top:.5rem" placeholder="مثال: الكهف أو 18:10" value="'+esc(homeState.query)+'">';
-  if(jump){
+  if(jump&&ayahByKey[Number(jump[1])+":"+Number(jump[2])]){
     html+='<button type="button" class="btn-accent" data-act="open-ref" data-surah="'+Number(jump[1])+'" data-ayah="'+Number(jump[2])+'" style="margin-top:.75rem;width:100%;border-radius:.75rem">اذهب إلى سورة '+esc(surahName(Number(jump[1])))+" — الآية "+ar(Number(jump[2]))+"</button>";
   }
   var showList=homeState.showSurahs||!!q;
@@ -731,8 +746,23 @@ function homeHtml(){
         +'<span style="font-weight:600"><span style="display:inline-flex;width:1.75rem;height:1.75rem;align-items:center;justify-content:center;border-radius:999px;border:1px solid var(--gold);color:var(--gold);font-size:.75rem;margin-inline-end:.25rem">'+ar(s[0])+"</span> "+esc(info.name)+"</span>"
         +'<span class="dim xs">'+esc(info.rev)+" · "+ar(info.ayahCount)+" آية</span></button></li>";
     });
-    if(filtered.length===0)html+='<li class="dim small" style="padding:.75rem 0">لا توجد سورة بهذا الاسم.</li>';
+
     html+="</ul>";
+  }
+  if(jump&&!ayahByKey[Number(jump[1])+":"+Number(jump[2])])html+='<p>راجع رقم السورة والآية.</p>';
+  if(!jump&&q.length>=2&&!/^\d+$/.test(q)){
+   var term=normalizeSearch(q),hits=term.length>=2?AYAHS.filter(a=>a.searchable.includes(term)):[];
+   var relaxed=false;
+   if(!hits.length&&term.replace(/ا/g,"").length>=3){
+    term=term.replace(/ا/g,"");hits=AYAHS.filter(a=>verseIndex(a,"loose").out.includes(term));relaxed=true;
+   }
+   if(!hits.length&&!filtered.length)html+='<p>لا توجد مطابقة. جرّب جزءًا أقصر من الآية.</p>';
+   if(hits.length){
+    html+='<p class="small dim">'+(relaxed?'نتائج موسّعة بتجاوز الألف':'آيات مطابقة')+' · '+ar(hits.length)+' — عرض أول '+ar(Math.min(8,hits.length))+'</p>';
+    hits.slice(0,8).forEach(a=>{var idx=verseIndex(a,relaxed?"loose":"flexible"),at=idx.map[idx.out.indexOf(term)],start=Math.max(0,at-28);
+     html+='<button class="inner-card" style="display:block;width:100%;text-align:start;padding:.75rem;margin-top:.4rem" data-act="open-ref" data-surah="'+a.surah+'" data-ayah="'+a.ayah+'"><b>'+esc(surahName(a.surah))+' · '+ar(a.ayah)+'</b><br>'+(start?'…':'')+esc(a.plain.slice(start,start+120))+(a.plain.length>start+120?'…':'')+'</button>';
+    });
+   }
   }
   html+="</div>";
   if(bookmarks.length>0){
@@ -1209,6 +1239,7 @@ function irabViewHtml(){
       +'<button type="button" class="btn-glass" data-irab-step="-1"'+(irabState.shown.surah===1&&irabState.shown.ayah===1?" disabled":"")+'>الآية السابقة</button>'
       +'<button type="button" class="btn-glass" data-irab-step="1"'+(irabState.shown.surah===114&&irabState.shown.ayah===6?" disabled":"")+'>الآية التالية</button></div>'
       +(shownAyah?'<p class="quran-text" style="text-align:center;font-size:1.3rem;line-height:2.2">'+esc(shownAyah.plain)+"</p>":"")
+      +archiveRef(shownAyah,"e3rab","مقارنة الإعراب في أرشيف الإسلام")
       +'<div id="irab-view-body" style="margin-top:1rem"></div></div>';
   }
   return html;
@@ -1610,6 +1641,10 @@ function renderSheet(){
   });
   renderSheetTab(codes,related);
 }
+function archiveRef(a,tab,label){
+ const n=AYAHS.indexOf(a)+1;
+ return n?'<a class="btn-glass" style="display:inline-block;margin:.6rem .2rem" target="_blank" rel="noopener noreferrer" href="https://islamarchive.cc/quran/'+n+'?tab='+tab+'">'+label+' ↗</a>':'';
+}
 function renderSheetTab(codes,related){
   var body=$("sheet-tab-body");if(!body||!selected)return;
   var ayah=selected.ayah,tab=selected.tab;
@@ -1652,6 +1687,9 @@ function renderSheetTab(codes,related){
       html+='<button type="button" aria-pressed="'+(selected.bookId===b.id)+'" data-sheet-book="'+b.id+'" class="chip'+(selected.bookId===b.id?" active":"")+'" style="font-weight:600">'+esc(b.short)+"</button>";
     });
     html+='</div><div id="tafsir-body"><p class="dim small" style="margin-top:1rem">جارٍ جلب التفسير من مصدره…</p></div></div>';
+    html+=archiveRef(ayah,"tafsir","تفسير الآية في أرشيف الإسلام");
+    if(book.id===14||book.id===15)html+='<a class="btn-glass" style="display:inline-block" target="_blank" rel="noopener noreferrer" href="https://shamela.ws/book/'+(book.id===14?'8473':'7798')+'">نسخة للمقارنة · '+(book.id===14?'ابن كثير، تحقيق السلامة':'الطبري، تحقيق التركي')+' ↗</a>';
+    if(book.id===14)html+='<a class="btn-glass" style="display:inline-block" target="_blank" rel="noopener noreferrer" href="https://islamarchive.cc//audio_book/42?sub=446">تعليق الخضير الصوتي على ابن كثير ↗</a>';
     body.innerHTML=html;
     body.querySelectorAll("[data-sheet-book]").forEach(function(el){
       el.addEventListener("click",function(){
@@ -1660,7 +1698,7 @@ function renderSheetTab(codes,related){
       });
     });
     fetchTafsir(book.id,ayah.surah,ayah.ayah).then(function(text){
-      var el=$("tafsir-body");if(!el||!selected||selected.tab!=="tafsir"||selected.bookId!==book.id)return;
+      var el=$("tafsir-body");if(!el||!selected||selected.ayah!==ayah||selected.tab!=="tafsir"||selected.bookId!==book.id)return;
       var out='<article class="branch" style="margin-top:1rem"><div style="line-height:2">';
       text.split(/\n\n+/).forEach(function(para){out+='<p style="margin:.5rem 0">'+esc(para)+"</p>"});
       out+='</div><footer class="src-box" style="margin-top:1rem"><strong style="color:var(--accent)">المصدر:</strong> '
@@ -2227,7 +2265,7 @@ function renderMadinaPanel(ayahs){
     body='<div><label for="madina-search" style="position:absolute;width:1px;height:1px;overflow:hidden">ابحث بكلمة أو عبارة أو مرجع سورة وآية</label>'
       +'<input id="madina-search" placeholder="ابحث بكلمة أو عبارة، أو مرجع مثل ٢:٢٥٥…" value="'+esc(madina.searchText)+'" style="width:100%;border-radius:1rem;padding:.75rem 1rem;font-weight:600;border:0;outline:none;'+chipStyle+'">'
       +'<div class="row" style="margin-top:.5rem" role="radiogroup" aria-label="نوع البحث">'
-      +[["flexible","مرن: يوحّد الهمزات والألفات"],["exact","دقيق: الحروف كما كُتبت"]].map(function(m){
+      +[["flexible","مرن: يوحّد الهمزات والألفات"],["loose","موسّع: يتجاوز الألف"],["exact","دقيق: الحروف كما كُتبت"]].map(function(m){
         var active=madina.searchMode===m[0];
         return '<button type="button" role="radio" aria-checked="'+active+'" data-search-mode="'+m[0]+'" class="small" style="flex:1;border-radius:999px;padding:.5rem .75rem;font-weight:700;'+(active?"background:"+c.alt+";color:#fff":chipStyle)+'">'+m[1]+"</button>";
       }).join("")+'</div>'
@@ -2314,7 +2352,7 @@ function drawMadinaSearch(){
   var chipStyle="background:"+theme.chip+";color:"+c.text;
   var resultsBox=$("madina-search-results"),surahsBox=$("madina-search-surahs");
   if(!resultsBox||!surahsBox)return;
-  var q=madina.searchText.trim();
+  var q=namedRef(verseQuery(madina.searchText)).replace(/^(?:افتح )?سور[ةه] /,"");
   var html="";
   function highlight(plain,ranges){
     var text=madinaText(plain),out="",pos=0;
@@ -2335,7 +2373,7 @@ function drawMadinaSearch(){
       var needle=normalizeMapped(q,madina.searchMode).out;
       if(needle.length>=2){
         for(var i=0;i<AYAHS.length;i++){
-          var nm=normalizeMapped(AYAHS[i].plain,madina.searchMode);
+          var nm=verseIndex(AYAHS[i],madina.searchMode);
           var ranges=[],at=nm.out.indexOf(needle);
           while(at>=0&&ranges.length<8){
             var st=nm.map[at],last=nm.map[at+needle.length-1],en=last+1;
@@ -2366,7 +2404,7 @@ function drawMadinaSearch(){
   resultsBox.innerHTML=html;
   var sHtml="";
   DATA.surahs.filter(function(s){
-    return q.length<2||surahByNum[s[0]].name.indexOf(q)>=0;
+    return q.length<2||normalizeSearch(s[1]).includes(normalizeSearch(q))||String(s[0])===q;
   }).slice(0,24).forEach(function(s){
     sHtml+='<button type="button" data-search-surah="'+s[0]+'" class="small" style="border-radius:999px;padding:.375rem .75rem;font-weight:600;'+chipStyle+'">'+esc(surahByNum[s[0]].name)+"</button>";
   });
@@ -2869,6 +2907,69 @@ function render(){
 }
 render();
 window.__mushafBooted=true;
+</script>
+<style>
+.spbox{display:flex;align-items:center;gap:6px;min-width:0;flex:1 1 225px}
+.spbox input{flex:1;min-width:0!important;width:0!important;margin-top:0!important}
+.spmic{border:0;border-radius:50%;width:44px;height:44px;flex:none;color:white;background:#087557;display:grid;place-items:center;cursor:pointer}
+.spmic[aria-pressed=true]{background:#bb3433;box-shadow:0 0 0 4px #e2474733}
+#spmsg{position:fixed;bottom:calc(96px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:99999;max-width:92vw;width:max-content;padding:10px 16px;border-radius:18px;background:#16372f;color:white;font:15px/1.65 system-ui;text-align:center;pointer-events:none}
+#spmsg:empty{display:none}
+</style>
+<script>
+(function(){
+ const api=window.SpeechRecognition||window.webkitSpeechRecognition;
+ const note=document.createElement('div');note.id='spmsg';note.role='status';document.body.append(note);
+ let active=null,hide;
+ function say(t,ms=5200){clearTimeout(hide);note.textContent=t;hide=setTimeout(()=>note.textContent='',ms)}
+ function finish(a,abort=false){
+  if(active!==a)return;
+  active=null;clearTimeout(a.timer);a.btn.setAttribute('aria-pressed','false');say('');
+  if(abort)try{a.rec.abort()}catch(e){}
+ }
+ function clean(t){return t.replace(/[؟،.!؛]/g,' ').replace(/^\s*(?:ابحث عن|ابحث|إبحث عن|دور على)\s+/,'').replace(/\s+/g,' ').trim()}
+ function listen(input,btn){
+  if(active){let same=active.btn===btn;finish(active,true);if(same)return}
+  if(!api){input.focus();say('استخدم ميكروفون لوحة المفاتيح للإملاء أو اكتب بحثك.');return}
+  try{
+   let seen=false;try{seen=sessionStorage.getItem("mic-info")==="1"}catch(e){}
+   if(!seen){if(!confirm("قد يرسل المتصفح صوتك إلى خدمة التعرف عبر الإنترنت. لا تحفظ الصفحة تسجيلًا. هل تريد بدء الإملاء؟"))return;try{sessionStorage.setItem("mic-info","1")}catch(e){}}
+   const rec=new api(),a=active={rec,btn,input};
+   rec.lang=Array.from(navigator.languages||[]).find(l=>/^ar-/i.test(l))||'ar-SA';
+   rec.continuous=false;rec.interimResults=true;
+   rec.onresult=e=>{
+    if(active!==a||!input.isConnected)return;
+    const result=e.results[e.resultIndex],t=clean(result[0].transcript);
+    if(!result.isFinal){say(t||'أستمع…',15000);return}
+    finish(a,true);
+    if(t.length<2){say('لم ألتقط عبارة واضحة. حاول مرة أخرى.');return}
+    input.value=t;input.dispatchEvent(new Event('input',{bubbles:true}));
+    if(input.form&&['sheet-search','check-q','narr-q'].includes(input.id))input.form.requestSubmit();
+    say('بحثت عن «'+t+'»',2400)
+   };
+   rec.onerror=e=>{if(active!==a)return;finish(a);say(e.error==='not-allowed'?'لم يُسمح بالميكروفون. يمكنك الكتابة أو استخدام إملاء لوحة المفاتيح.':'تعذّر التعرف على الصوت. جرّب الإملاء أو الكتابة.')};
+   rec.onend=()=>{if(active===a){finish(a);say('لم أسمع عبارة واضحة. حاول مجددًا.')}};
+   a.timer=setTimeout(()=>{if(active===a){finish(a,true);say('انتهى وقت الاستماع.')}},20000);
+   btn.setAttribute('aria-pressed','true');say('أستمع… اضغط الميكروفون للإلغاء',20000);rec.start()
+  }catch(e){if(active)finish(active,true);say('البحث الصوتي غير متاح هنا. استخدم إملاء لوحة المفاتيح.')}
+ }
+ function attach(){
+  if(active&&!active.input.isConnected)finish(active,true);
+  for(const id of ['surah-search','madina-search','knowledge-search','check-q','sheet-search','narr-q']){
+   const input=document.getElementById(id);if(!input||input.parentElement.classList.contains('spbox'))continue;
+   const box=document.createElement('div'),btn=document.createElement('button');
+   const focused=input===document.activeElement,pos=input.selectionStart;box.className='spbox';input.before(box);box.append(input,btn);if(focused){input.focus({preventScroll:true});input.setSelectionRange(pos,pos)}
+   btn.type='button';btn.className='spmic';btn.title='بحث بالصوت — قد يعالج المتصفح الصوت عبر الإنترنت';
+   btn.setAttribute('aria-label',btn.title);btn.setAttribute('aria-pressed','false');
+   btn.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6"/></svg>';
+   btn.onclick=()=>listen(input,btn);
+   input.addEventListener('input',()=>{if(active)finish(active,true)});
+  }
+ }
+ new MutationObserver(attach).observe(document.body,{childList:true,subtree:true});attach();
+ window.addEventListener('pagehide',()=>{if(active)finish(active,true)});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&active)finish(active,true)});
+})();
 </script>
 </body>
 </html>
