@@ -311,7 +311,21 @@ function refreshGharib(){
  const temp=document.createElement("template");temp.innerHTML=knowledgeHtml("gharib");
  const list=$("wordList");if(list)list.replaceChildren(...temp.content.querySelector("#wordList").childNodes)
 }
+function audioLibrary(app){
+ const ids=[91,16,15,14,90,"gharib"];
+ app.innerHTML=backBar("المكتبة الصوتية")+'<section class="glass card"><label for="soundShelf"><b>اختر الكتاب أو سلسلة الدروس</b></label><select id="soundShelf" style="margin-top:12px;width:100%;font-size:16px" class="input"></select><div id="playerShelf"></div><button class="btn-glass" data-act="go" data-view="shamail">الشمائل المحمدية · ٢٠ درسًا ←</button></section>';
+ const sel=$("soundShelf"),host=$("playerShelf");
+ ids.forEach(id=>sel.add(new Option(soundNames[id],String(id))));
+ const saved=load("audio-shelf",91);
+ sel.selectedIndex=Math.max(0,ids.indexOf(saved));
+ function mount(){
+  const id=ids[sel.selectedIndex];store("audio-shelf",id);
+  host.innerHTML=soundBlock(id);setupSound(host,id,null)
+ }
+ sel.onchange=mount;mount()
+}
 function jumpAudioSection(){
+ if(location.hash==="#audio")go({kind:"audio"});
  if(location.hash==="#shamail")go({kind:"shamail"});
  if(location.hash==="#gharib")go({kind:"knowledge",section:"gharib"});
 }
@@ -364,7 +378,7 @@ function soundBlock(id){
  return '<section class="listenBook" data-library="'+id+'"><strong>'+soundNames[id]+'</strong>'+
  '<p class="xs dim">'+(id===91?"تسجيل السورة كاملة، يبدأ من أولها أو آخر موضع محفوظ.":id==="gharib"?"تسجيلات كتاب مستقل مرتبة حسب السور المتاحة. لقراءة شرح كلمة بعينها، افتح مدخلها أدناه.":"تسجيلات مرافقة بحسب المتاح، وقد تختلف عن نص الآية المعروض.")+'</p>'+
  '<select class="input" aria-label="اختر التسجيل"></select><audio controls preload="none" aria-label="'+soundNames[id]+'"></audio>'+
- '<div class="wrapflex"><button type="button" class="chip" data-skip="-15">رجوع ١٥ ث</button><button type="button" class="chip" data-skip="15">تقديم ١٥ ث</button><button type="button" class="chip" data-speed aria-label="سرعة التشغيل">١×</button><a class="chip" target="_blank" rel="noopener noreferrer">فتح MP3 ↗</a></div><div class="xs dim" role="status"></div></section>'
+ '<div class="wrapflex"><button type="button" class="chip" data-skip="-15">رجوع ١٥ ث</button><button type="button" class="chip" data-skip="15">تقديم ١٥ ث</button><button type="button" class="chip" data-speed aria-label="سرعة التشغيل">١×</button><a class="chip" target="_blank" rel="noopener noreferrer">فتح MP3 ↗</a></div><div class="wrapflex" style="margin:10px 0"><button type="button" class="chip" data-step="-1">السابق</button><button type="button" class="chip" data-step="1">التالي</button><label class="small"><input type="checkbox" data-sequence> تشغيل متتابع</label></div><div class="xs dim" role="status"></div></section>'
 }
 function setupSound(root,id,verse){
  const box=root.querySelector("[data-library]");if(!box)return;
@@ -390,16 +404,28 @@ function setupSound(root,id,verse){
  }
  if(id===16&&verse)i=rows.findIndex(r=>r[1].endsWith(" ج "+verse.juz));
  if(id==="gharib")try{const last=localStorage.getItem("mushaf-audio-last");i=rows.findIndex(r=>r[2]===last)}catch{}
+ if(!verse){const saved=load("listen-last-"+id,"");const previous=rows.findIndex(r=>r[2]===saved);if(previous>=0)i=previous}
  sel.selectedIndex=Math.max(i,0);
+ const seq=box.querySelector("[data-sequence]"),steps=box.querySelectorAll("[data-step]");
+ seq.checked=load("listen-sequence",false)===true;
+ seq.onchange=()=>store("listen-sequence",seq.checked);
+ function step(by,play){
+  const index=sel.selectedIndex+by;
+  if(index<0||index>=rows.length||!box.isConnected)return;
+  sel.selectedIndex=index;choose();
+  if(play)player.play().catch(()=>{if(index===sel.selectedIndex)info.textContent="اضغط تشغيل لمتابعة الاستماع."})
+ }
+ steps.forEach(b=>b.onclick=()=>step(Number(b.dataset.step),!player.paused));
  let key="",last=0;
  function saveTime(){
-  if(!key||!Number.isFinite(player.currentTime)||player.currentTime<1)return;
+  if(!key||player.ended||!Number.isFinite(player.currentTime)||player.currentTime<1)return;
   try{localStorage.setItem(key,String(Math.floor(player.currentTime)))}catch{}
  }
  function choose(){
   saveTime();player.pause();
   const [n,title,url]=rows[sel.selectedIndex];key="mushaf-time:"+url;last=0;
   link.href=url;player.src=url;
+  steps[0].disabled=sel.selectedIndex===0;steps[1].disabled=sel.selectedIndex===rows.length-1;
   info.textContent=(url.includes("islamhouse.com")?"إسلام هاوس":id===15?"MP3Quran":"أرشيف الإسلام")+" · "+title;
  }
  sel.onchange=choose;
@@ -407,13 +433,15 @@ function setupSound(root,id,verse){
   try{const t=Number(localStorage.getItem(key));if(t>3&&t<player.duration-4)player.currentTime=t}catch{}
  };
  player.ontimeupdate=()=>{if(Math.abs(last-player.currentTime)>4){last=player.currentTime;saveTime()}};
- player.onplay=()=>{if(id==="gharib")try{localStorage.setItem("mushaf-audio-last",link.href)}catch{}};
- player.onended=()=>{try{localStorage.removeItem(key)}catch{}};
+ player.onpause=saveTime;player.onplay=()=>{store("listen-last-"+id,link.href);store("audio-shelf",id);if(id==="gharib")try{localStorage.setItem("mushaf-audio-last",link.href)}catch{}};
+ player.onended=()=>{try{localStorage.removeItem(key)}catch{}if(seq.checked)step(1,true)};
  player.onerror=()=>{info.textContent="تعذّر تشغيل هذا التسجيل. جرّب فتح ملف MP3 مباشرة أو اختر تسجيلًا آخر."};
  box.querySelectorAll("[data-skip]").forEach(btn=>btn.onclick=()=>{if(player.readyState)player.currentTime=Math.max(0,Math.min(player.duration,player.currentTime+Number(btn.dataset.skip)))});
  box.querySelector("[data-speed]").onclick=function(){
-  const speeds=[1,1.25,1.5,.75];const rate=speeds[(speeds.indexOf(player.playbackRate)+1)%4];player.defaultPlaybackRate=player.playbackRate=rate;this.textContent=rate.toLocaleString("ar-EG")+"×"
+  const speeds=[1,1.25,1.5,.75];const rate=speeds[(speeds.indexOf(player.playbackRate)+1)%4];player.defaultPlaybackRate=player.playbackRate=rate;store("listen-speed",rate);this.textContent=rate.toLocaleString("ar-EG")+"×"
  };
+ const rate=load("listen-speed",1);
+ if([1,1.25,1.5,.75].includes(rate)){player.defaultPlaybackRate=player.playbackRate=rate;box.querySelector("[data-speed]").textContent=rate.toLocaleString("ar-EG")+"×"}
  choose()
 }
 new MutationObserver(events=>{
@@ -598,7 +626,7 @@ var irabState={surah:1,ayahInput:"1",shown:{surah:1,ayah:1}};
 var deckState={index:0,flipped:false,paused:false,dragX:0,timer:null,stopped:false};
 
 function go(v){
-  if(["#gharib","#shamail"].includes(location.hash)&&v.kind!==location.hash.slice(1)&&v.section!=="gharib")history.replaceState(null,"",location.pathname+location.search);
+  if(["#audio","#gharib","#shamail"].includes(location.hash)&&v.kind!==location.hash.slice(1)&&v.section!=="gharib")history.replaceState(null,"",location.pathname+location.search);
   if(v.kind==="madina"){madina.mode="image";madina.display.zoom=1}
   view=v;menuSide=null;
   if(v.kind==="reader")readerState.extraTo=v.toAyah||0;
@@ -2749,6 +2777,7 @@ function renderSideMenu(){
     {icon:"tree",label:"شجرة أحكام التجويد",desc:"الأحكام ملونة وبمصادرها",target:"rules",active:view.kind==="rules"||view.kind==="rule"},
     {icon:"pencil",label:"إعراب المصحف",desc:"إعراب كل آية من كتبه",target:"irab",active:view.kind==="irab"},
     {icon:"headphones",label:"الاستماع",desc:"سورة وآية وشيخ ورواية من mp3quran",target:"listen",active:view.kind==="listen"},
+    {icon:"headphones",label:"المكتبة الصوتية",desc:"التفاسير وغريب القرآن والشمائل",target:"audio",active:view.kind==="audio"},
     {icon:"book",label:"الشمائل المحمدية",desc:"الترمذي · شرح محمد أحمد نبهان",target:"shamail",active:view.kind==="shamail"},
     {icon:"sprout",label:"القرآن تدبّر وعمل",desc:"قراءة الكتاب وتدوين وقفاتك",target:"tad",active:view.kind==="tad"},
     {icon:"bookmark",label:"محفوظاتي",desc:"صفحاتك وآياتك ووقفاتك في هذا المتصفح",target:"saved",active:view.kind==="saved"},
@@ -2805,7 +2834,7 @@ function renderSideMenu(){
 }
 function renderChrome(){
   renderDock();renderHandles();renderSideMenu();
-  $("fab").hidden=view.kind==="madina"||view.kind==="listen"||view.kind==="shamail"||view.section==="gharib"||!!menuSide;
+  $("fab").hidden=view.kind==="madina"||view.kind==="listen"||view.kind==="audio"||view.kind==="shamail"||view.section==="gharib"||!!menuSide;
 }
 
 /* التنقل العام بين الأقسام */
@@ -3051,7 +3080,8 @@ function render(){
     else if(view.kind==="rule")app.innerHTML=ruleDetailHtml(view.code);
     else if(view.kind==="reader"){app.innerHTML=readerHtml(view);bindReader()}
     else if(view.kind==="irab"){app.innerHTML=irabViewHtml();bindIrabView()}
-    else if(view.kind==="listen"){app.innerHTML=backBar("الاستماع")+reciterPickerHtml("listen-player");bindReciterPicker("listen-player",[],lastRead?lastRead.surah:1,lastRead?lastRead.ayah:1,false)}
+    else if(view.kind==="listen"){app.innerHTML=backBar("الاستماع")+'<button type="button" class="btn-glass" style="margin-bottom:14px" data-act="go" data-view="audio">المكتبة الصوتية · التفاسير وغريب القرآن والشمائل ←</button>'+reciterPickerHtml("listen-player");bindReciterPicker("listen-player",[],lastRead?lastRead.surah:1,lastRead?lastRead.ayah:1,false)}
+    else if(view.kind==="audio")audioLibrary(app);
     else if(view.kind==="shamail")showShamail(app);
     else if(view.kind==="tad")renderTad(app);
     else if(view.kind==="saved")savedView(app);
