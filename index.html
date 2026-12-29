@@ -231,7 +231,7 @@ ol.steps li{margin:.35rem 0}
 .shLib input{background:transparent;border:1px solid #87989080;text-align:start;cursor:text}.shLib option{background:white;color:#123}
 .shLib a{display:block;border-top:1px solid #849d9355;padding:.75rem 0;text-decoration:none;color:inherit}.shLib output{display:block;margin:.6rem 0}
 .shBtns{display:flex;gap:.4rem;font-size:.9rem}
-</style><script src="assets/library.js" defer></script><script src="assets/voice.js"></script><style>.voicePick{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.voicePick select{font:inherit;font-size:14px;min-height:44px;max-width:100%;border-radius:12px;border:1px solid var(--border);background:var(--surface-solid,var(--surface));color:var(--text);padding:6px 10px}</style></head>
+</style><script src="assets/library.js" defer></script><script src="assets/voice.js"></script><script src="assets/card.js"></script><style>.voicePick{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.voicePick select{font:inherit;font-size:14px;min-height:44px;max-width:100%;border-radius:12px;border:1px solid var(--border);background:var(--surface-solid,var(--surface));color:var(--text);padding:6px 10px}</style></head>
 <body>
 <div class="book-bg" dir="rtl" lang="ar">
 <canvas id="particles" aria-hidden="true" style="position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.7"></canvas>
@@ -369,13 +369,12 @@ function silenceOthers(except){
 }
 function readArabic(btn){
  const same=speechJob?.btn===btn;stopRead();if(same)return;
- const info=btn.nextElementSibling,engine=window.speechSynthesis;
- if(!engine||!window.SpeechSynthesisUtterance){info.textContent="القراءة الصوتية غير مدعومة في هذا المتصفح.";return}
+ const info=btn.nextElementSibling;
  const text=voiceTexts.get(btn)||Array.from(btn.closest("article").querySelectorAll("[data-definition],[data-points]>div"),x=>x.textContent).join(". ");
  if(!text?.trim())return;
  silenceOthers();
  const job=speechJob={btn,info,label:btn.textContent};btn.textContent="■ إيقاف القراءة";btn.setAttribute("aria-pressed","true");
- info.textContent="قراءة آلية بصوت الجهاز";
+ info.textContent="قراءة آلية، وقد تخطئ في التشكيل";
  if(!btn.parentElement.querySelector(".voicePick"))btn.parentElement.append(VoiceKit.picker());
  VoiceKit.speak(text,{end:()=>{if(job===speechJob)stopRead()},fail:()=>{if(job!==speechJob)return;stopRead();info.textContent="تعذّرت القراءة. تأكد من وجود صوت عربي في إعدادات الجهاز."}})
 }
@@ -1767,7 +1766,7 @@ function renderSheet(){
       +(selected.wordIdx===i?";background:rgba(185,138,47,.35);box-shadow:inset 0 0 0 1.5px rgba(143,44,80,.55)":"")+'">'
       +fragmentsHtml(word.fragments)+"</span> ";
   });
-  html+='</p><p class="dim xs" style="margin-top:.375rem;text-align:center">اضغط أي كلمة في الآية لتحديدها وعرض أحكام التجويد فيها.</p>';
+  html+='</p><p class="dim xs" style="margin-top:.375rem;text-align:center">اضغط أي كلمة في الآية لتحديدها وعرض أحكام التجويد فيها.</p><p style="text-align:center;margin:.625rem 0 0"><button type="button" class="btn-glass" data-sheet="share">مشاركة الآية كبطاقة</button></p>';
   if(selWord){
     html+='<div class="branch small" style="margin-top:.5rem;border:1px solid var(--border);border-radius:1rem;background:var(--surface-solid);padding:.875rem;line-height:1.9">'
       +'<p class="quran-text" style="text-align:center;font-size:24px;margin:0">'+fragmentsHtml(selWord.fragments)+"</p>";
@@ -1815,6 +1814,9 @@ function renderSheet(){
     if(Date.now()-selected.openedAt>400)closeSheet();
   });
   box.querySelector('[data-sheet="close"]').addEventListener("click",closeSheet);
+  box.querySelector('[data-sheet="share"]').addEventListener("click",function(){
+    ShareCard.open({kind:"ayah",text:words.map(function(w){return w.fragments.map(function(f){return f.text}).join("")}).join(" "),n:ayah.ayah,ref:"سورة "+surahName(ayah.surah)+" · "+ar(ayah.ayah),app:"القرآن الكريم",mark:"book",link:location.origin+location.pathname});
+  });
   box.querySelector('[data-sheet="bookmark"]').addEventListener("click",function(){
     var key=ayah.surah+":"+ayah.ayah,idx=bookmarks.indexOf(key);
     if(idx>=0)bookmarks.splice(idx,1);else bookmarks.push(key);
