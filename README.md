@@ -1,6 +1,6 @@
 <div align="center">
 
-![القرآن الكريم • The Noble Quran](assets/share-2.jpg)
+![القرآن الكريم • The Noble Quran](assets/share-3.jpg)
 
 # القرآن الكريم · The Noble Quran
 
@@ -41,7 +41,7 @@ Open **المكتبة الشاملة** and try `السعدي`. Filter by categor
 | `assets/fonts/amiri-quran.woff2` | خط المصحف (SIL OFL) | Quran font |
 | `assets/voice.js` | القراءة الصوتية والبحث بالصوت | Read-aloud and voice search |
 | `assets/shamela.json` | القسم ومعرّف الكتاب والعنوان والمؤلف | Category ID, book ID, title, author |
-| `assets/share-2.jpg` | غلاف معاينة الرابط | Social preview, 1200 × 630 |
+| `assets/share-3.jpg` | غلاف معاينة الرابط | Social preview, 1200 × 630 |
 | `assets/screens.jpg` | لقطات من واجهة الهاتف | Mobile screenshots |
 | [APPLE-UI-INSTRUCTIONS.md](APPLE-UI-INSTRUCTIONS.md) | دليل التصميم | Interface guidelines |
 
