@@ -376,7 +376,7 @@ function readArabic(btn){
  const job=speechJob={btn,info,label:btn.textContent};btn.textContent="■ إيقاف القراءة";btn.setAttribute("aria-pressed","true");
  info.textContent="قراءة آلية، وقد تخطئ في التشكيل";
  if(!btn.parentElement.querySelector(".voicePick"))btn.parentElement.append(VoiceKit.picker());
- VoiceKit.speak(text,{end:()=>{if(job===speechJob)stopRead()},fail:()=>{if(job!==speechJob)return;stopRead();info.textContent="تعذّرت القراءة. تأكد من وجود صوت عربي في إعدادات الجهاز."}})
+ VoiceKit.speak(text,{end:()=>{if(job===speechJob)stopRead()},fail:()=>{if(job!==speechJob)return;stopRead();info.textContent="تعذّرت القراءة. تأكد من الإنترنت وحاول مرة أخرى."}})
 }
 document.addEventListener("click",e=>{const btn=e.target.closest("[data-narrate]");if(btn)readArabic(btn)});
 document.addEventListener("play",e=>{if(e.target.tagName==="AUDIO"){stopRead();silenceOthers(e.target)}},true);
