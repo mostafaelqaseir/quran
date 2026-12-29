@@ -331,7 +331,7 @@ function refreshGharib(){
  const list=$("wordList");if(list)list.replaceChildren(...temp.content.querySelector("#wordList").childNodes)
 }
 function audioLibrary(app){
- const ids=["tadabbur",91,16,15,14,90,"gharib"];
+ const ids=[91,"tadabbur",16,15,14,90,"gharib"];
  app.innerHTML=backBar("المكتبة الصوتية")+'<section class="glass card"><label for="soundShelf"><b>اختر الكتاب أو سلسلة الدروس</b></label><select id="soundShelf" style="margin-top:12px;width:100%;font-size:16px" class="input"></select><div id="playerShelf"></div><button class="btn-glass" data-act="go" data-view="shamail">الشمائل المحمدية · ٢٠ درسًا ←</button></section>';
  const sel=$("soundShelf"),host=$("playerShelf");
  ids.forEach(id=>sel.add(new Option(soundNames[id],String(id))));
@@ -385,12 +385,12 @@ function soundBlock(id){
  if(!soundNames[id])return "";
  return '<section class="listenBook" data-library="'+id+'"><strong>'+soundNames[id]+'</strong>'+
  '<p class="xs dim">'+(id==="tadabbur"?"وقفات وتوجيهات وعمل بالآيات، صفحة صفحة من مصحف المدينة.":id===91?"تسجيل السورة كاملة، يبدأ من أولها أو آخر موضع محفوظ.":id==="gharib"?"تسجيلات كتاب مستقل مرتبة حسب السور المتاحة. لقراءة شرح كلمة بعينها، افتح مدخلها أدناه.":"تسجيلات مرافقة بحسب المتاح، وقد تختلف عن نص الآية المعروض.")+'</p>'+
- '<select class="input" aria-label="اختر التسجيل"></select><audio controls preload="none" aria-label="'+soundNames[id]+'"></audio>'+
+ (id==="tadabbur"?'<label class="small"><b>اختر السورة، ويكمل وحده</b><select class="input" data-sura></select></label><span class="small dim">أو اختر صفحة بعينها</span>':'')+'<select class="input" data-pick aria-label="اختر التسجيل"></select><audio controls preload="none" aria-label="'+soundNames[id]+'"></audio>'+
  '<div class="wrapflex"><button type="button" class="chip" data-skip="-10">↺ تأخير ١٠ ث</button><button type="button" class="chip" data-skip="10">تقديم ١٠ ث ↻</button><button type="button" class="chip" data-speed aria-label="سرعة التشغيل">١×</button><a class="chip" target="_blank" rel="noopener noreferrer">فتح MP3 ↗</a></div><div class="wrapflex" style="margin:10px 0"><button type="button" class="chip" data-step="-1">السابق</button><button type="button" class="chip" data-step="1">التالي</button><label class="small"><input type="checkbox" data-sequence> تشغيل متتابع</label></div><div class="xs dim" role="status"></div>'+(id==="tadabbur"?'<a class="btn-glass" data-read target="_blank" rel="noopener" style="display:inline-block;margin-top:10px;padding:.55rem 1rem;border-radius:99px;text-decoration:none">نص الكتاب ↗</a> <a class="btn-glass" data-off target="_blank" rel="noopener" style="display:inline-block;margin-top:10px;padding:.55rem 1rem;border-radius:99px;text-decoration:none">التسجيل الرسمي ↗</a>':"")+'</section>'
 }
 function setupSound(root,id,verse){
  const box=root.querySelector("[data-library]");if(!box)return;
- const sel=box.querySelector("select"),player=box.querySelector("audio"),link=box.querySelector("a:not([data-read]):not([data-off])"),info=box.querySelector('[role="status"]');
+ const sel=box.querySelector("[data-pick]"),player=box.querySelector("audio"),link=box.querySelector("a:not([data-read]):not([data-off])"),info=box.querySelector('[role="status"]');
  const pages=id==="tadabbur"?TADABBUR.map((f,k)=>{if(!f)return null;const p=k+1,names=DATA.surahs.filter(s=>s[4]===p),open=DATA.surahs.filter(s=>s[4]<p).pop();
   return [p,"صفحة "+ar(p)+" · "+(names.length?names:[open]).map(s=>s[1].normalize("NFC").replace(/[\u064b-\u065f\u0670\u06d6-\u06ed\u0640]/g,"").replace(/ٱ/g,"ا")).join("، "),"https://archive.org/download/islami-438_202504/"+encodeURIComponent(f),""]}).filter(Boolean):null;
  const rows=pages||soundIndex[id].map(([a,b,c])=>{
@@ -418,8 +418,10 @@ function setupSound(root,id,verse){
  if(!verse){const saved=load("listen-last-"+id,"");const previous=rows.findIndex(r=>r[2]===saved);if(previous>=0)i=previous}
  sel.selectedIndex=Math.max(i,0);
  const seq=box.querySelector("[data-sequence]"),steps=box.querySelectorAll("[data-step]");
- seq.checked=load("listen-sequence",false)===true;
- seq.onchange=()=>store("listen-sequence",seq.checked);
+ seq.checked=id==="tadabbur"||load("listen-sequence",false)===true;
+ const sura=box.querySelector("[data-sura]");
+ if(sura){DATA.surahs.forEach(s=>sura.add(new Option(ar(s[0])+" · "+s[1].normalize("NFC").replace(/[\u064b-\u065f\u0670\u06d6-\u06ed\u0640]/g,"").replace(/ٱ/g,"ا"),s[4])));sura.onchange=()=>{const k=sura.selectedIndex;sel.selectedIndex=rows.findIndex(r=>r[0]>=Number(sura.value));choose();sura.selectedIndex=k;player.play().catch(()=>{})}}
+ seq.onchange=()=>{if(!sura)store("listen-sequence",seq.checked)};
  function step(by,play){
   const index=sel.selectedIndex+by;
   if(index<0||index>=rows.length||!box.isConnected)return;
@@ -435,7 +437,7 @@ function setupSound(root,id,verse){
  function choose(){
   saveTime();player.pause();
   const [n,title,url]=rows[sel.selectedIndex];key="mushaf-time:"+url;last=0;
-  link.href=url;player.src=url;const rd=box.querySelector("[data-read]");if(rd){rd.href="https://altadabbur.com/quran?page="+n;box.querySelector("[data-off]").href="https://altadabbur.com/quran/audio?page="+n}
+  link.href=url;player.src=url;if(sura){const at=DATA.surahs.findIndex(s=>s[4]===n);sura.selectedIndex=at>=0?at:DATA.surahs.filter(s=>s[4]<n).length-1}const rd=box.querySelector("[data-read]");if(rd){rd.href="https://altadabbur.com/quran?page="+n;box.querySelector("[data-off]").href="https://altadabbur.com/quran/audio?page="+n}
   steps[0].disabled=sel.selectedIndex===0;steps[1].disabled=sel.selectedIndex===rows.length-1;
   info.textContent=(url.includes("islamhouse.com")?"إسلام هاوس":id===15?"MP3Quran":id==="tadabbur"?"Internet Archive":"أرشيف الإسلام")+" · "+title;
  }
